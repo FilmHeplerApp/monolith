@@ -78,7 +78,12 @@ Build containers:
 docker compose build
 ```
 
-Install PHP dependencies:
+Install PHP dependencies. The `filmhelper/jwt-auth` package lives in a private GitHub repository, so give Composer
+a GitHub token with read access to it first (`auth.json` is git-ignored):
+
+```bash
+cp auth.json.example auth.json
+```
 
 ```bash
 docker compose run --rm app composer install
@@ -199,6 +204,36 @@ Measure one external image without writing the database or the bucket. `variant`
 docker compose exec app php artisan filmhelper:measure-image "https://example.com/poster.jpg" poster_full
 ```
 
+## Authentication API
+
+Mobile clients authenticate with a pair of tokens issued by the `filmhelper/jwt-auth` package:
+a short-lived EdDSA access token (15 minutes) and a rotating refresh token (30 days, 90 days per session at most).
+Sessions are stored in `auth_sessions` and `auth_refresh_tokens`; a revoked session is also marked in Redis
+(`auth:session_state:{sid}`), so its access token stops working before it expires.
+
+Generate a signing key pair once per environment and put the printed lines into `.env`:
+
+```bash
+docker compose exec app vendor/bin/jwt-keygen eddsa --kid=2026-12
+```
+
+To rotate keys, move the current `JWT_SIGNING_KEY_ID` and `JWT_VERIFICATION_PUBLIC_KEY` values to
+`JWT_PREVIOUS_KEY_ID` and `JWT_PREVIOUS_PUBLIC_KEY`, then generate a new pair: tokens signed with the old key stay
+valid until they expire.
+
+Endpoints under `/api/v1/auth`:
+
+| Method | Path | Access |
+| --- | --- | --- |
+| POST | `register`, `login`, `refresh`, `revoke` | public |
+| POST | `password-reset/verify`, `password-reset/complete` | public |
+| POST | `logout`, `logout-all` | Bearer access token |
+| GET | `sessions` | Bearer access token |
+| DELETE | `sessions/{session}` | Bearer access token |
+
+Old sessions are deleted daily by `auth:prune-sessions`. Settings are in `config/jwt.php` and `config/auth.php`
+(`JWT_*` and `AUTH_*` variables in `.env.example`).
+
 ## Useful Commands
 
 Start containers:
@@ -241,6 +276,16 @@ Most tests use in-memory SQLite. Tests that need real PostgreSQL (pgvector, func
 `pgsql_testing` connection and a separate `filmhelper_test` database, so they never touch the application data.
 It is configured with `DB_TEST_*` variables (`DB_TEST_HOST`, `DB_TEST_PORT`, `DB_TEST_DATABASE`,
 `DB_TEST_USERNAME`, `DB_TEST_PASSWORD`); host, port and credentials fall back to the `DB_*` values.
+
+Run the PostgreSQL-only tests, or the auth tests against PostgreSQL:
+
+```bash
+docker compose exec -e DB_CONNECTION=pgsql_testing app php artisan test --group=pgsql
+```
+
+```bash
+docker compose exec -e DB_CONNECTION=pgsql_testing app php artisan test tests/Feature/Auth tests/Feature/Http
+```
 
 The test database is created by `docker/postgres/init.sql` on a fresh volume. For an existing volume, create it once:
 

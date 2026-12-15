@@ -114,4 +114,13 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    'minimum_age' => (int) env('AUTH_MINIMUM_AGE', 0),
+    'login_max_attempts' => (int) env('AUTH_LOGIN_MAX_ATTEMPTS', 5),
+    'login_lock_seconds' => (int) env('AUTH_LOGIN_LOCK_SECONDS', 3600),
+    'suggest_reset_after_attempts' => (int) env('AUTH_SUGGEST_RESET_AFTER_ATTEMPTS', 3),
+    'password_reset_ttl' => (int) env('AUTH_PASSWORD_RESET_TTL', 600),
+    'new_device_window_days' => (int) env('AUTH_NEW_DEVICE_WINDOW_DAYS', 180),
+    'last_active_touch_seconds' => (int) env('AUTH_LAST_ACTIVE_TOUCH_SECONDS', 300),
+    'secret_phrase_dictionary' => resource_path('secret_phrase/ru.txt'),
+
 ];
