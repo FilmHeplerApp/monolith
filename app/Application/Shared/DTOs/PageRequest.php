@@ -10,6 +10,8 @@ final readonly class PageRequest
 {
     public const int MIN_LIMIT = 1;
     public const int MAX_LIMIT = 100;
+    public const int DEFAULT_LIMIT = 20;
+    public const int MIN_OFFSET = 0;
 
 
     public function __construct(
@@ -20,7 +22,7 @@ final readonly class PageRequest
             throw new InvalidArgumentException(sprintf('Page limit must be between %d and %d.', self::MIN_LIMIT, self::MAX_LIMIT));
         }
 
-        if ($offset < 0) {
+        if ($offset < self::MIN_OFFSET) {
             throw new InvalidArgumentException('Page offset must not be negative.');
         }
     }

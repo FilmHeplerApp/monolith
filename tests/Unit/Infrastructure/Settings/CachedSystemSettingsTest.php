@@ -55,6 +55,16 @@ final class CachedSystemSettingsTest extends TestCase
     }
 
     #[Test]
+    public function a_malformed_cache_entry_is_treated_as_a_miss(): void
+    {
+        $this->insertRow(['weight' => 1]);
+        $this->cache->put(CachedSystemSettings::CACHE_PREFIX.self::KEY, ['value' => 'broken'], 300);
+
+        self::assertSame(['weight' => 1], $this->settings->get(self::KEY));
+        self::assertSame(['value' => ['weight' => 1]], $this->cache->get(CachedSystemSettings::CACHE_PREFIX.self::KEY));
+    }
+
+    #[Test]
     public function the_cache_is_dropped_only_after_commit(): void
     {
         $this->settings->get(self::KEY);

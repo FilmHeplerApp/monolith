@@ -9,6 +9,7 @@ use App\Interfaces\Http\Errors\ApiErrorException;
 use App\Interfaces\Http\Errors\Codes\CommonErrorCode;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\Test;
@@ -20,11 +21,11 @@ final class ApiErrorFormatTest extends ApiTestCase
     #[Test]
     public function an_unknown_route_returns_the_error_envelope(): void
     {
-        $this->assertApiError($this->getJson('/api/v1/nope'), 404, 'NOT_FOUND')
-            ->assertJsonPath('error.details', []);
-        $this->assertApiError($this->get('/api/v1/nope'), 404, 'NOT_FOUND');
+        $response = $this->getJson('/api/v1/nope');
 
-        self::assertSame('{}', json_encode($this->getJson('/api/v1/nope')->getData()->error->details));
+        $this->assertApiError($response, 404, 'NOT_FOUND');
+        self::assertSame('{}', json_encode($response->getData()->error->details));
+        $this->assertApiError($this->get('/api/v1/nope'), 404, 'NOT_FOUND');
     }
 
     #[Test]
@@ -85,6 +86,24 @@ final class ApiErrorFormatTest extends ApiTestCase
         report(new ApiErrorException(new ApiError(409, CommonErrorCode::Conflict)));
 
         self::assertSame(1, $reported);
+    }
+
+    #[Test]
+    public function a_failing_user_lookup_does_not_break_the_error_response(): void
+    {
+        Auth::viaRequest('failing', static fn () => throw new RuntimeException('Users storage is unavailable.'));
+        config(['auth.guards.failing' => ['driver' => 'failing']]);
+        Auth::shouldUse('failing');
+        Route::middleware('api')->get('/api/v1/testing/boom', static fn () => throw new RuntimeException('Database is down.'));
+        Log::spy();
+
+        $response = $this->getJson('/api/v1/testing/boom');
+
+        $this->assertApiError($response, 500, 'INTERNAL_ERROR');
+        Log::shouldHaveReceived('error')
+            ->withArgs(static fn (string $message, array $context): bool => $message === 'Database is down.'
+                && $context['user_id'] === null)
+            ->once();
     }
 
     #[Test]

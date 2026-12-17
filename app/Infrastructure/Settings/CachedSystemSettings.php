@@ -32,7 +32,7 @@ final readonly class CachedSystemSettings implements SystemSettingsContract
 
         $cached = $this->cache->get(self::CACHE_PREFIX.$key);
 
-        if (is_array($cached) && array_key_exists(self::CACHED_VALUE, $cached)) {
+        if (self::isCachedValue($cached)) {
             return $cached[self::CACHED_VALUE];
         }
 
@@ -73,5 +73,14 @@ final readonly class CachedSystemSettings implements SystemSettingsContract
         if ($key === '' || mb_strlen($key) > SystemSetting::KEY_MAX_LENGTH) {
             throw new InvalidArgumentException(sprintf('System setting key must contain from 1 to %d characters.', SystemSetting::KEY_MAX_LENGTH));
         }
+    }
+
+    private static function isCachedValue(mixed $cached): bool
+    {
+        if (!is_array($cached) || !array_key_exists(self::CACHED_VALUE, $cached)) {
+            return false;
+        }
+
+        return $cached[self::CACHED_VALUE] === null || is_array($cached[self::CACHED_VALUE]);
     }
 }

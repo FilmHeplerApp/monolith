@@ -60,7 +60,7 @@ final class PostgresSharedTablesTest extends TestCase
                 [$index],
             )?->indexdef;
 
-            self::assertStringContainsString('created_at DESC', $definition);
+            self::assertStringContainsString('created_at DESC, id DESC', $definition);
         }
     }
 

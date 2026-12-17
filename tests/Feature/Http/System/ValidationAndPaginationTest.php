@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Http\ApiTestCase;
 use Tests\Support\Http\NamedItemResource;
 use Tests\Support\Http\PaginatedListRequest;
+use Tests\Support\Http\UnvalidatedPaginationRequest;
 
 final class ValidationAndPaginationTest extends ApiTestCase
 {
@@ -85,6 +86,19 @@ final class ValidationAndPaginationTest extends ApiTestCase
             ->assertJsonPath('data.0.name', 'item-41');
         $this->assertPaginated($this->getJson(self::URI.'?limit=1'), 45, 1, 0)->assertJsonCount(1, 'data');
         $this->assertPaginated($this->getJson(self::URI.'?limit=100&offset=100'), 45, 100, 100)->assertJsonCount(0, 'data');
+    }
+
+    #[Test]
+    public function a_request_without_pagination_rules_ignores_raw_parameters(): void
+    {
+        Route::middleware('api')->get('/api/v1/testing/unvalidated', static fn (UnvalidatedPaginationRequest $request): PaginatedCollection => new PaginatedCollection(
+            new Page([], 0, $request->pagination()),
+            NamedItemResource::class,
+        ));
+
+        $response = $this->getJson('/api/v1/testing/unvalidated?limit=abc&offset=-5');
+
+        $this->assertPaginated($response, 0, 20, 0);
     }
 
     #[Test]

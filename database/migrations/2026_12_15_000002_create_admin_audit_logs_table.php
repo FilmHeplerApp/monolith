@@ -24,8 +24,8 @@ return new class extends Migration
             $table->timestamp('created_at');
         });
 
-        DB::statement('CREATE INDEX admin_audit_logs_target_index ON admin_audit_logs (target_type, target_id, created_at DESC)');
-        DB::statement('CREATE INDEX admin_audit_logs_actor_index ON admin_audit_logs (actor_user_id, created_at DESC)');
+        DB::statement('CREATE INDEX admin_audit_logs_target_index ON admin_audit_logs (target_type, target_id, created_at DESC, id DESC)');
+        DB::statement('CREATE INDEX admin_audit_logs_actor_index ON admin_audit_logs (actor_user_id, created_at DESC, id DESC)');
     }
 
     public function down(): void

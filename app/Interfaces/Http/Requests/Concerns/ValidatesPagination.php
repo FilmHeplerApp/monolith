@@ -8,11 +8,17 @@ use App\Application\Shared\DTOs\PageRequest;
 
 trait ValidatesPagination
 {
+    private const string LIMIT = 'limit';
+    private const string OFFSET = 'offset';
+
+
     public function pagination(): PageRequest
     {
+        $validated = $this->validated();
+
         return new PageRequest(
-            limit: (int) $this->query('limit', (string) $this->defaultPageLimit()),
-            offset: (int) $this->query('offset', '0'),
+            limit: (int) ($validated[self::LIMIT] ?? PageRequest::DEFAULT_LIMIT),
+            offset: (int) ($validated[self::OFFSET] ?? PageRequest::MIN_OFFSET),
         );
     }
 
@@ -20,19 +26,8 @@ trait ValidatesPagination
     protected function paginationRules(): array
     {
         return [
-            'limit' => ['sometimes', 'integer', 'min:'.PageRequest::MIN_LIMIT, 'max:'.$this->maxPageLimit()],
-            'offset' => ['sometimes', 'integer', 'min:0'],
+            self::LIMIT => ['sometimes', 'integer', 'min:'.PageRequest::MIN_LIMIT, 'max:'.PageRequest::MAX_LIMIT],
+            self::OFFSET => ['sometimes', 'integer', 'min:'.PageRequest::MIN_OFFSET],
         ];
-    }
-
-
-    private function defaultPageLimit(): int
-    {
-        return min((int) config('api.pagination.default_limit'), $this->maxPageLimit());
-    }
-
-    private function maxPageLimit(): int
-    {
-        return min((int) config('api.pagination.max_limit'), PageRequest::MAX_LIMIT);
     }
 }
