@@ -1037,25 +1037,33 @@ HTTP-код должен жить здесь:
 app/Interfaces/Http
 ```
 
-Рекомендуемая структура:
+Структура:
 
 ```text
 app/Interfaces/Http/
-├─ Controllers/
-├─ Requests/
-├─ Resources/
-└─ Middleware/
+├─ Controllers/   контроллеры по контекстам, например Controllers/System/PingController.php
+├─ Requests/      FormRequest; общие трейты — Requests/Concerns (ValidatesPagination)
+├─ Resources/     JsonResource и PaginatedCollection
+├─ Middleware/    AssignRequestId, ForceJsonResponse, SetLocaleFromRequest, EnsureJsonRequestBody
+├─ Errors/        формат ошибок, коды ошибок (Errors/Codes) и мэппинги исключений (Errors/Mappings)
+└─ Support/       мелкие HTTP-помощники: ApiDate, AuthenticatedUserId, RequestLocale
 ```
 
-`routes/web.php` пока может оставаться для health/root route.
+`routes/web.php` остаётся для health/root route.
 
-Когда появится API, можно добавить:
+API-маршруты подключены в `bootstrap/app.php` с префиксом `api/v1` и разложены по группам:
 
 ```text
-routes/api.php
+routes/
+├─ api.php           только подключает файлы групп
+└─ api/
+   ├─ public.php     без авторизации
+   ├─ user.php       авторизованный пользователь
+   └─ admin.php      /api/v1/admin/*
 ```
 
-И подключить его в `bootstrap/app.php`.
+Формат ответов, коды ошибок, пагинация, лимитеры и локализация описаны в ТЗ
+[F01. Каркас HTTP API](tasks/api_foundation/Api_foundation.md).
 
 ## Где держать Eloquent models
 
