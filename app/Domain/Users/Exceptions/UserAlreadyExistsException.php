@@ -8,23 +8,13 @@ use RuntimeException;
 
 final class UserAlreadyExistsException extends RuntimeException
 {
-    public const string FIELD_EMAIL = 'email';
-    public const string FIELD_NICKNAME = 'nickname';
-
-
     public static function emailTaken(): self
     {
-        return new self('Email is already taken.', self::FIELD_EMAIL);
+        return new self('Email is already taken.');
     }
 
     public static function nicknameTaken(): self
     {
-        return new self('Nickname is already taken.', self::FIELD_NICKNAME);
-    }
-
-
-    private function __construct(string $message, public readonly string $field)
-    {
-        parent::__construct($message);
+        return new self('Nickname is already taken.');
     }
 }

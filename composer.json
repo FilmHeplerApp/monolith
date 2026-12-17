@@ -5,12 +5,8 @@
     "description": "The skeleton application for the Laravel framework.",
     "keywords": ["laravel", "framework"],
     "license": "MIT",
-    "repositories": [
-        { "type": "vcs", "url": "git@github.com:FilmHeplerApp/jwt-auth.git" }
-    ],
     "require": {
         "php": ">=8.4.1",
-        "filmhelper/jwt-auth": "dev-first-stage",
         "intervention/image": "^4.3",
         "laravel/framework": "^13.8",
         "laravel/horizon": "^5.47",
@@ -40,8 +36,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Tests\\": "tests/",
-            "FilmHelper\\JwtAuth\\Tests\\Support\\": "vendor/filmhelper/jwt-auth/tests/Support/"
+            "Tests\\": "tests/"
         }
     },
     "scripts": {

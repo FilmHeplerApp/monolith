@@ -149,7 +149,7 @@ final class PublishTitleImageIngestionsCommandTest extends TestCase
         Artisan::call('schedule:list');
         $output = Artisan::output();
 
-        self::assertMatchesRegularExpression('/\*\s+\*\s+\*\s+\*\s+\*\s+php artisan media:publish-image-ingestions/', $output);
+        self::assertMatchesRegularExpression('/\* \* \* \* \*\s+php artisan media:publish-image-ingestions/', $output);
     }
 
 
