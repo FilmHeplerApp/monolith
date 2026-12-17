@@ -32,7 +32,6 @@ final class PageRequestTest extends TestCase
         ];
     }
 
-
     #[Test]
     #[DataProvider('validBounds')]
     public function it_accepts_bounds(int $limit, int $offset): void

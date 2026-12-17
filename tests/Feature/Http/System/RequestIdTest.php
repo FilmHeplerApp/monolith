@@ -23,7 +23,6 @@ final class RequestIdTest extends ApiTestCase
         ];
     }
 
-
     #[Test]
     public function a_request_id_is_generated_when_the_client_sends_none(): void
     {

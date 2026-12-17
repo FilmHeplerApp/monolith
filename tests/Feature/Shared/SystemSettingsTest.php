@@ -21,6 +21,7 @@ final class SystemSettingsTest extends TestCase
     private const string KEY = 'onboarding.parameters';
     private const array DEFAULT = ['cards' => 10, 'genres' => ['min' => 3, 'max' => 5]];
 
+
     #[Test]
     public function a_value_is_written_and_read_through_the_service(): void
     {

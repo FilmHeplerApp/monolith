@@ -14,6 +14,7 @@ final readonly class AdminAuditEntry
     public const int IP_ADDRESS_MAX_LENGTH = 45;
     public const int REQUEST_ID_MAX_LENGTH = 64;
 
+
     private const string ACTION_FIELD = 'Action';
     private const string TARGET_ID_FIELD = 'Target id';
     private const string IP_ADDRESS_FIELD = 'IP address';

@@ -29,6 +29,7 @@ final class CachedSystemSettingsTest extends TestCase
     private ImmediateTransactionRunner $transactions;
     private CachedSystemSettings $settings;
 
+
     #[Test]
     public function a_cache_miss_reads_the_database_once(): void
     {
