@@ -33,5 +33,10 @@
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
         <env name="IMPORT_PROVIDERS" value="mock,shikimori"/>
+        <env name="JWT_SIGNING_KEY_ID" value="testing"/>
+        <env name="JWT_SIGNING_SECRET_KEY" value="bMHSXhb3xHZo4TXT2tIJUYt+oGb6sytRXnNhiQDA+cAH27u0ibPIPZbLmwetsdvDCynugzmFDRFwyOy/MZwPNw=="/>
+        <env name="JWT_VERIFICATION_PUBLIC_KEY" value="B9u7tImzyD2Wy5sHrbHbwwsp7oM5hQ0RcMjsvzGcDzc="/>
+        <env name="JWT_PREVIOUS_KEY_ID" value=""/>
+        <env name="JWT_PREVIOUS_PUBLIC_KEY" value=""/>
     </php>
 </phpunit>

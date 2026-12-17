@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "6a8e8b66f9363ec19a0aa9c165fc545d",
+    "content-hash": "2327a3d9fa34a457ef0c5f00b8de96cf",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -661,6 +661,61 @@
                 }
             ],
             "time": "2025-03-06T22:45:56+00:00"
+        },
+        {
+            "name": "filmhelper/jwt-auth",
+            "version": "dev-first-stage",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/FilmHeplerApp/jwt-auth.git",
+                "reference": "c180cb7a057a75531d86c0d938bbef6c551905b3"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/FilmHeplerApp/jwt-auth/zipball/c180cb7a057a75531d86c0d938bbef6c551905b3",
+                "reference": "c180cb7a057a75531d86c0d938bbef6c551905b3",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "ext-openssl": "*",
+                "ext-sodium": "*",
+                "php": ">=8.4"
+            },
+            "require-dev": {
+                "phpunit/phpunit": "^12"
+            },
+            "bin": [
+                "bin/jwt-keygen"
+            ],
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "FilmHelper\\JwtAuth\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "FilmHelper\\JwtAuth\\Tests\\": "tests/"
+                }
+            },
+            "scripts": {
+                "test": [
+                    "phpunit"
+                ],
+                "coverage": [
+                    "phpunit --coverage-text"
+                ]
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "JWT access tokens with rotating opaque refresh tokens.",
+            "support": {
+                "source": "https://github.com/FilmHeplerApp/jwt-auth/tree/first-stage",
+                "issues": "https://github.com/FilmHeplerApp/jwt-auth/issues"
+            },
+            "time": "2026-12-15T01:15:15+00:00"
         },
         {
             "name": "fruitcake/php-cors",
@@ -9073,7 +9128,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "filmhelper/jwt-auth": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
@@ -9086,5 +9143,5 @@
         "ext-exif": "*",
         "ext-gd": "*"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.6.0"
 }

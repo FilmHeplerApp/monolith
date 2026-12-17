@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Auth\Events;
+
+use Illuminate\Foundation\Events\Dispatchable;
+
+final readonly class UserRegistered
+{
+    use Dispatchable;
+
+
+    public function __construct(public int $userId) {}
+}

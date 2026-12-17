@@ -46,12 +46,6 @@ final readonly class User
         );
     }
 
-    /**
-     * Restores a stored user. Value objects still check their invariants,
-     * but business policies are not applied: the stored state passed them when it was written.
-     *
-     * @internal Only persistence repositories may call this method.
-     */
     public static function reconstitute(
         int                $id,
         int                $version,
@@ -98,6 +92,11 @@ final readonly class User
     public function changeAvatar(?string $avatarKey): self
     {
         return new self(...[...get_object_vars($this), 'avatarKey' => $avatarKey]);
+    }
+
+    public function changePassword(PasswordHash $password): self
+    {
+        return new self(...[...get_object_vars($this), 'password' => $password]);
     }
 
     public function updateEmbedding(Embedding $embedding): self
