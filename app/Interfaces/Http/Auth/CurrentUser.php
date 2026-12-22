@@ -10,9 +10,6 @@ use Illuminate\Http\Request;
 
 final class CurrentUser
 {
-    /**
-     * @throws AuthenticationException
-     */
     public static function from(Request $request): AuthenticatedUser
     {
         $user = $request->attributes->get(AuthenticatedUser::class);

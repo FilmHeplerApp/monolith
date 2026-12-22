@@ -47,9 +47,19 @@ final class AuthServiceProvider extends ServiceProvider
         $this->registerErrorMappings();
     }
 
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            return;
+        }
+
+        $this->app->make(KeySet::class);
+    }
+
 
     private function registerTokens(): void
     {
+        $this->app->singleton(KeySet::class, static fn (): KeySet => self::keySet());
         $this->app->bind(ClockInterface::class, PackageClockAdapter::class);
         $this->app->bind(RandomGeneratorInterface::class, SecureRandomGenerator::class);
         $this->app->bind(SessionStateCache::class, static fn (Application $app): SessionStateCache => new SessionStateCache(
@@ -69,7 +79,7 @@ final class AuthServiceProvider extends ServiceProvider
                 leewaySeconds: (int) config('jwt.leeway'),
                 reuseGraceSeconds: (int) config('jwt.reuse_grace'),
             ),
-            keys: self::keySet(),
+            keys: $app->make(KeySet::class),
             sessions: $app->make(SessionStoreInterface::class),
             sessionStateChecker: $app->make(SessionStateCheckerInterface::class),
             clock: $app->make(ClockInterface::class),
