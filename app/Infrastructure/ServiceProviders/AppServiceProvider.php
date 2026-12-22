@@ -39,6 +39,7 @@ use App\Interfaces\Http\Errors\ApiExceptionMapping;
 use App\Interfaces\Http\Errors\ExceptionToApiErrorMapper;
 use App\Interfaces\Http\Errors\Mappings\AuthenticationExceptionMapping;
 use App\Interfaces\Http\Errors\Mappings\HttpExceptionMapping;
+use App\Interfaces\Http\Errors\Mappings\UserExceptionMapping;
 use App\Interfaces\Http\Errors\Mappings\ValidationExceptionMapping;
 use App\Interfaces\Http\Support\AuthenticatedUserId;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -137,6 +138,7 @@ class AppServiceProvider extends ServiceProvider
             ValidationExceptionMapping::class,
             AuthenticationExceptionMapping::class,
             HttpExceptionMapping::class,
+            UserExceptionMapping::class,
         ], ApiExceptionMapping::TAG);
         $this->app->bind(
             ExceptionToApiErrorMapper::class,

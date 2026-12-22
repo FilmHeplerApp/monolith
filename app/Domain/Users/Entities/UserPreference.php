@@ -7,7 +7,7 @@ namespace App\Domain\Users\Entities;
 use App\Domain\Users\Enums\UserPreference\InterfaceType;
 use App\Domain\Users\Enums\UserPreference\Language;
 use App\Domain\Users\Enums\UserPreference\Theme;
-use App\Domain\Users\Services\TimezonePolicy;
+use App\Domain\Users\Policies\TimezonePolicy;
 use App\Domain\Users\ValueObjects\UserPreference\Timezone;
 use DateTimeImmutable;
 
@@ -72,6 +72,5 @@ final readonly class UserPreference
         public InterfaceType      $interfaceType,
         public ?DateTimeImmutable $createdAt = null,
         public ?DateTimeImmutable $updatedAt = null,
-    ) {
-    }
+    ) {}
 }

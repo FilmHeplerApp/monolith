@@ -93,7 +93,7 @@ app/Domain/Notifications
 - **Политика** — решение продукта, которое зависит от сценария, времени или окружения и может
   измениться: «дата рождения не из будущего и не раньше 1950 года», «часовой пояс — только
   актуальное имя IANA», минимальный возраст, запрещённые слова в никнейме. Политики живут
-  в `Domain/<Context>/Services/*Policy.php`.
+  в `Domain/<Context>/Policies/*Policy.php`.
 
 Инвариант не должен зависеть от часов, часового пояса или настроек сервера. Иначе сохранённые
 данные могут перестать читаться: дата рождения «сегодня» по времени пользователя после смены
@@ -475,7 +475,7 @@ app/
 │        └─ GetRecommendationsHandler.php
 ├─ Domain/
 │  └─ Recommendations/
-│     ├─ Services/
+│     ├─ Policies/
 │     │  └─ RecommendationPolicy.php
 │     └─ ValueObjects/
 │        └─ RecommendationMix.php
@@ -1004,6 +1004,74 @@ tests/Unit/Domain/Library/RatingTest.php
 (pgvector, citext, функциональные индексы, миграции), используют подключение `pgsql_testing`.
 Его база задаётся `DB_TEST_DATABASE` и намеренно не берётся из `DB_DATABASE`: `phpunit.xml`
 ставит `DB_DATABASE=:memory:`, а тесты никогда не должны касаться базы приложения.
+
+## Пример 11. Авторизация: токены и сессии
+
+Токены выпускает пакет `filmhelper/jwt-auth`. Приложение подключает его через свои контракты и не зависит
+от него за пределами `Infrastructure/Auth`.
+
+Пара токенов:
+
+- access-токен — JWT с подписью EdDSA, живёт `jwt.access_ttl` (15 минут). В нём `sub` (id пользователя),
+  `sid` (id сессии) и `role`;
+- refresh-токен — случайная строка, живёт `jwt.refresh_ttl` (30 дней) и меняется при каждом обновлении
+  (ротация). Повтор старого refresh-токена в течение `jwt.reuse_grace` (10 секунд) даёт `409`,
+  позже считается кражей и отзывает всю сессию;
+- сессия живёт не дольше `jwt.session_absolute_ttl` (90 дней) от входа, даже если её постоянно обновлять.
+
+Где что хранится:
+
+```text
+auth_sessions          сессия: устройство, expires_at (срок текущего refresh-токена),
+                       absolute_expires_at, revoked_at и revoke_reason
+auth_refresh_tokens    хэши refresh-токенов сессии, открытый токен не хранится
+Redis auth:session_state:{sid}       активна ли сессия, кэш на jwt.session_state_cache_ttl
+Redis auth:login_failures / login_lock, auth:reset_failures / reset_lock
+                       счётчики неудачных попыток входа и сброса пароля
+Redis auth:password_reset:{sha256}   одноразовый reset-токен на auth.password_reset_ttl
+Redis auth:last_active_touch:{id}    отметка, что last_active_at недавно обновлён
+```
+
+Где лежит код:
+
+```text
+app/
+├─ Application/Auth/
+│  ├─ UseCases/          регистрация, вход, refresh, выход, сессии, сброс пароля
+│  ├─ Contracts/         TokenIssuerContract, LoginThrottleContract, PasswordResetTokenStoreContract
+│  └─ Services/          ThrottleGuard, UserByLoginFinder
+├─ Infrastructure/Auth/
+│  ├─ JwtTokenIssuer.php             адаптер пакета к TokenIssuerContract
+│  ├─ PostgresSessionStore.php       хранилище сессий для пакета
+│  ├─ CachedSessionStateChecker.php  проверка сессии: Redis, при промахе — БД
+│  └─ PackageClockAdapter.php        часы пакета берут время из ClockContract
+└─ Interfaces/Http/
+   ├─ Controllers/Auth/  по одному контроллеру на эндпоинт
+   └─ Middleware/        AuthenticateWithJwt (auth.jwt), RequireRole (role), TouchLastActiveAt
+```
+
+Как проходит авторизованный запрос (группы middleware `user` и `admin`):
+
+```text
+AuthenticateWithJwt
+    -> проверяет подпись и срок access-токена
+    -> CachedSessionStateChecker: сессия не отозвана и не истекла
+    -> загружает пользователя: удалён -> 401, заблокирован -> 403
+    -> кладёт AuthenticatedUser в атрибуты запроса, id пользователя — в $request->user()
+RequireRole                 роль берётся из БД, а не из токена: смена роли действует сразу
+TouchLastActiveAt           после ответа обновляет last_active_at не чаще раза
+                            в auth.last_active_touch_seconds
+```
+
+`AuthenticateWithJwt` стоит в приоритете раньше `throttle`, поэтому лимитер `api` считает запросы
+вошедшего пользователя по его id, а не по IP.
+
+Отзыв сессии (выход, смена пароля, повтор refresh-токена) пишет `revoked_at` в БД и сразу помечает
+сессию в Redis. Поэтому её access-токен перестаёт работать на следующем же запросе, не дожидаясь
+истечения 15 минут.
+
+Команда `auth:prune-sessions` раз в сутки (04:30 UTC) удаляет сессии, которые отозваны или истекли
+больше 30 дней назад, вместе с их refresh-токенами.
 
 ## Где держать консольные команды
 

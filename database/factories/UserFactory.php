@@ -5,7 +5,7 @@ namespace Database\Factories;
 use App\Domain\Shared\ValueObjects\Embedding;
 use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\Enums\User\UserStatus;
-use App\Domain\Users\Services\BirthdayPolicy;
+use App\Domain\Users\Policies\BirthdayPolicy;
 use App\Infrastructure\Persistence\Eloquent\Models\User;
 use Database\Factories\Fixtures\EmbeddingFixture;
 use Illuminate\Database\Eloquent\Factories\Attributes\UseModel;
