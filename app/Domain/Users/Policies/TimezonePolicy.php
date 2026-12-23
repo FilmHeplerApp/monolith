@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Users\Services;
+namespace App\Domain\Users\Policies;
 
 use App\Domain\Users\Exceptions\InvalidUserValueException;
 use App\Domain\Users\ValueObjects\UserPreference\Timezone;

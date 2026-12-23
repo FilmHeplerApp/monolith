@@ -9,7 +9,7 @@ use App\Domain\Users\Entities\User;
 use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\Enums\User\UserStatus;
 use App\Domain\Users\Exceptions\InvalidUserValueException;
-use App\Domain\Users\Services\BirthdayPolicy;
+use App\Domain\Users\Policies\BirthdayPolicy;
 use App\Domain\Users\ValueObjects\User\Birthday;
 use App\Domain\Users\ValueObjects\User\Email;
 use App\Domain\Users\ValueObjects\User\Nickname;
@@ -124,6 +124,19 @@ final class UserTest extends TestCase
         self::assertSame('mira', $changed->nickname->getValue());
         self::assertSame('anton', $user->nickname->getValue());
         $this->assertOnlyChanged($user, $changed, 'nickname');
+    }
+
+    #[Test]
+    public function change_password_returns_a_copy_with_only_the_password_changed(): void
+    {
+        $user = $this->restore();
+        $password = PasswordHash::createFromHash(password_hash('another-password', PASSWORD_BCRYPT, ['cost' => 4]));
+
+        $changed = $user->changePassword($password);
+
+        self::assertSame($password, $changed->password);
+        self::assertSame(self::PASSWORD_HASH, $user->password->getValue());
+        $this->assertOnlyChanged($user, $changed, 'password');
     }
 
     #[Test]

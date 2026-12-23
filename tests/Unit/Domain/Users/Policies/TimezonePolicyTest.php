@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Domain\Users\Services;
+namespace Tests\Unit\Domain\Users\Policies;
 
 use App\Domain\Users\Exceptions\InvalidUserValueException;
-use App\Domain\Users\Services\TimezonePolicy;
+use App\Domain\Users\Policies\TimezonePolicy;
 use App\Domain\Users\ValueObjects\UserPreference\Timezone;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;

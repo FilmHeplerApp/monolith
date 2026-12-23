@@ -8,7 +8,7 @@ use App\Domain\Shared\ValueObjects\Embedding;
 use App\Domain\Users\Entities\User;
 use App\Domain\Users\Exceptions\UserAlreadyExistsException;
 use App\Domain\Users\Exceptions\UserConcurrentModificationException;
-use App\Domain\Users\Services\BirthdayPolicy;
+use App\Domain\Users\Policies\BirthdayPolicy;
 use App\Domain\Users\ValueObjects\User\Email;
 use App\Domain\Users\ValueObjects\User\Nickname;
 use App\Domain\Users\ValueObjects\User\PasswordHash;

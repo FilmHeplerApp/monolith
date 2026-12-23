@@ -7,7 +7,7 @@ namespace App\Domain\Users\Entities;
 use App\Domain\Shared\ValueObjects\Embedding;
 use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\Enums\User\UserStatus;
-use App\Domain\Users\Services\BirthdayPolicy;
+use App\Domain\Users\Policies\BirthdayPolicy;
 use App\Domain\Users\ValueObjects\User\Birthday;
 use App\Domain\Users\ValueObjects\User\Email;
 use App\Domain\Users\ValueObjects\User\Nickname;
@@ -98,6 +98,11 @@ final readonly class User
     public function changeAvatar(?string $avatarKey): self
     {
         return new self(...[...get_object_vars($this), 'avatarKey' => $avatarKey]);
+    }
+
+    public function changePassword(PasswordHash $password): self
+    {
+        return new self(...[...get_object_vars($this), 'password' => $password]);
     }
 
     public function updateEmbedding(Embedding $embedding): self

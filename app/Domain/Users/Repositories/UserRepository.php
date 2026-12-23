@@ -19,6 +19,8 @@ interface UserRepository
 
     public function findById(int $id): ?User;
 
+    public function findByIdForShare(int $id): ?User;
+
     public function findByEmail(Email $email): ?User;
 
     public function findByNickname(Nickname $nickname): ?User;

@@ -93,7 +93,7 @@ app/Domain/Notifications
 - **Политика** — решение продукта, которое зависит от сценария, времени или окружения и может
   измениться: «дата рождения не из будущего и не раньше 1950 года», «часовой пояс — только
   актуальное имя IANA», минимальный возраст, запрещённые слова в никнейме. Политики живут
-  в `Domain/<Context>/Services/*Policy.php`.
+  в `Domain/<Context>/Policies/*Policy.php`.
 
 Инвариант не должен зависеть от часов, часового пояса или настроек сервера. Иначе сохранённые
 данные могут перестать читаться: дата рождения «сегодня» по времени пользователя после смены
@@ -475,7 +475,7 @@ app/
 │        └─ GetRecommendationsHandler.php
 ├─ Domain/
 │  └─ Recommendations/
-│     ├─ Services/
+│     ├─ Policies/
 │     │  └─ RecommendationPolicy.php
 │     └─ ValueObjects/
 │        └─ RecommendationMix.php
@@ -1004,6 +1004,47 @@ tests/Unit/Domain/Library/RatingTest.php
 (pgvector, citext, функциональные индексы, миграции), используют подключение `pgsql_testing`.
 Его база задаётся `DB_TEST_DATABASE` и намеренно не берётся из `DB_DATABASE`: `phpunit.xml`
 ставит `DB_DATABASE=:memory:`, а тесты никогда не должны касаться базы приложения.
+
+## Пример 11. Авторизация: токены и сессии
+
+Токены выпускает пакет `filmhelper/jwt-auth`. Приложение работает с ним через `TokenIssuerContract`, и от пакета
+зависит только `Infrastructure/Auth`. Правила, эндпоинты и коды ошибок — в
+[документации задачи](tasks/auth/Auth.md).
+
+Пара токенов:
+
+- access-токен — JWT с подписью EdDSA, живёт `jwt.access_ttl` (15 минут). В нём `sub` (id пользователя),
+  `sid` (id сессии) и `role`;
+- refresh-токен — случайная строка, живёт `jwt.refresh_ttl` (30 дней) и меняется при каждом обновлении;
+- сессия живёт не дольше `jwt.session_absolute_ttl` (90 дней) от входа.
+
+Где что хранится:
+
+```text
+auth_sessions                      сессии и их устройства, revoked_at и revoke_reason
+auth_refresh_tokens                хэши refresh-токенов, открытый токен не хранится
+Redis auth:session_state:{sid}     активна ли сессия, кэш на jwt.session_state_cache_ttl
+Redis auth:{login|reset}_failures, auth:{login|reset}_lock
+                                   попытки входа и сброса пароля, блокировка
+Redis auth:password_reset:{sha256} одноразовый reset-токен
+```
+
+Где лежит код:
+
+```text
+app/
+├─ Application/Auth/       use cases, контракты, ThrottleGuard
+├─ Infrastructure/Auth/    JwtTokenIssuer, PostgresSessionStore, CachedSessionStateChecker, CacheLoginThrottle
+└─ Interfaces/Http/        контроллеры Auth, middleware auth.jwt, role, TouchLastActiveAt
+```
+
+Авторизованный запрос (группы `user` и `admin`) проходит `AuthenticateWithJwt`: подпись и срок access-токена,
+состояние сессии через `CachedSessionStateChecker`, загрузка пользователя (роль и блокировка берутся из БД).
+Middleware стоит в приоритете раньше `throttle`, поэтому лимитер считает вошедшего пользователя по id.
+
+Отзыв сессии пишет `revoked_at` в БД и сразу помечает сессию в Redis: access-токен перестаёт работать
+на следующем запросе. Команда `auth:prune-sessions` раз в сутки удаляет сессии, отозванные или истёкшие
+раньше `auth.new_device_window_days` (180 дней) назад: по ним вход определяет, знакомо ли устройство.
 
 ## Где держать консольные команды
 

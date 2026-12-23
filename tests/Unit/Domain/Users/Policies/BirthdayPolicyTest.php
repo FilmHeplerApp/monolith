@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Domain\Users\Services;
+namespace Tests\Unit\Domain\Users\Policies;
 
 use App\Domain\Users\Exceptions\InvalidUserValueException;
-use App\Domain\Users\Services\BirthdayPolicy;
+use App\Domain\Users\Policies\BirthdayPolicy;
 use App\Domain\Users\ValueObjects\User\Birthday;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;

@@ -11,10 +11,12 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Http\ApiTestCase;
 use Tests\Support\CreatesUserPreferencesSchema;
+use Tests\Support\UsesIsolatedPostgresSchema;
 
 final class LocaleTest extends ApiTestCase
 {
     use CreatesUserPreferencesSchema;
+    use UsesIsolatedPostgresSchema;
 
 
     private const string RUSSIAN = 'Ресурс не найден.';
