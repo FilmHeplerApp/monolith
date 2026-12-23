@@ -10,15 +10,15 @@
     ],
     "require": {
         "php": ">=8.4.1",
-        "filmhelper/jwt-auth": "dev-first-stage",
+        "ext-curl": "*",
+        "ext-fileinfo": "*",
+        "ext-intl": "*",
+        "filmhelper/jwt-auth": "^1.0",
         "intervention/image": "^4.3",
         "laravel/framework": "^13.8",
         "laravel/horizon": "^5.47",
         "laravel/tinker": "^3.0",
-        "league/flysystem-aws-s3-v3": "^3.35",
-        "ext-curl": "*",
-        "ext-fileinfo": "*",
-        "ext-intl": "*"
+        "league/flysystem-aws-s3-v3": "^3.35"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
