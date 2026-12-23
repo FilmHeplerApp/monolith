@@ -19,4 +19,14 @@ final class LogoutAllRequest extends FormRequest
     {
         return $this->boolean('include_current');
     }
+
+
+    protected function prepareForValidation(): void
+    {
+        $includeCurrent = $this->input('include_current');
+
+        if (is_bool($includeCurrent)) {
+            $this->merge(['include_current' => $includeCurrent ? 'true' : 'false']);
+        }
+    }
 }

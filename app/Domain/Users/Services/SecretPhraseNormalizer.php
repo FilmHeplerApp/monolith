@@ -11,8 +11,10 @@ final readonly class SecretPhraseNormalizer
     public const int WORD_COUNT = 12;
 
 
-    public function normalize(#[SensitiveParameter] string $phrase): ?string
-    {
+    public function normalize(
+        #[SensitiveParameter]
+        string $phrase,
+    ): ?string {
         if (preg_match('//u', $phrase) !== 1) {
             return null;
         }
@@ -27,8 +29,10 @@ final readonly class SecretPhraseNormalizer
         return $normalized;
     }
 
-    public function digest(#[SensitiveParameter] string $normalizedPhrase): string
-    {
+    public function digest(
+        #[SensitiveParameter]
+        string $normalizedPhrase,
+    ): string {
         return hash('sha256', $normalizedPhrase);
     }
 }

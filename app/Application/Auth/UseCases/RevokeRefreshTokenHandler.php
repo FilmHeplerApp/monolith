@@ -18,8 +18,10 @@ final readonly class RevokeRefreshTokenHandler
     ) {}
 
 
-    public function handle(#[SensitiveParameter] string $refreshToken): void
-    {
+    public function handle(
+        #[SensitiveParameter]
+        string $refreshToken,
+    ): void {
         $owner = $this->tokens->revokeSessionByRefreshToken($refreshToken, RevokeReason::LOGOUT);
         $this->transactions->afterCommit(static fn () => UserLoggedOut::dispatch($owner->userId, $owner->sessionId));
     }

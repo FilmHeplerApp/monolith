@@ -14,6 +14,7 @@ use Tests\TestCase;
 
 final class ThrottleGuardTest extends TestCase
 {
+    private FrozenClock $clock;
     private InMemoryLoginThrottle $throttle;
     private ThrottleGuard $guard;
 
@@ -21,27 +22,27 @@ final class ThrottleGuardTest extends TestCase
     #[Test]
     public function emails_differing_only_in_case_share_one_counter(): void
     {
-        $this->guard->registerFailure(ThrottleScope::LOGIN, 'Anton@Example.com', null);
-        $this->guard->registerFailure(ThrottleScope::LOGIN, ' anton@example.com ', null);
+        $this->failAttempt('Anton@Example.com');
+        $this->failAttempt(' anton@example.com ');
 
-        self::assertSame(2, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'anton@example.com'));
+        self::assertSame(2, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'anton@example.com'));
     }
 
     #[Test]
     public function nicknames_differing_only_in_case_have_separate_counters(): void
     {
-        $this->guard->registerFailure(ThrottleScope::LOGIN, 'Anton', null);
-        $this->guard->registerFailure(ThrottleScope::LOGIN, 'anton', null);
+        $this->failAttempt('Anton');
+        $this->failAttempt('anton');
 
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'Anton'));
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'anton'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'Anton'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'anton'));
     }
 
     #[Test]
     public function locking_a_nickname_does_not_lock_its_case_variant(): void
     {
         foreach (range(1, 5) as $ignored) {
-            $this->guard->registerFailure(ThrottleScope::LOGIN, 'anton', null);
+            $this->failAttempt('anton');
         }
 
         $this->guard->assertNotLocked(ThrottleScope::LOGIN, 'Anton');
@@ -53,11 +54,53 @@ final class ThrottleGuardTest extends TestCase
     #[Test]
     public function clearing_an_email_clears_its_case_variants(): void
     {
-        $this->guard->registerFailure(ThrottleScope::LOGIN, 'ANTON@EXAMPLE.COM', null);
+        $this->failAttempt('ANTON@EXAMPLE.COM');
 
         $this->guard->clear(ThrottleScope::LOGIN, 'anton@example.com');
 
-        self::assertSame(0, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'anton@example.com'));
+        self::assertSame(0, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'anton@example.com'));
+    }
+
+    #[Test]
+    public function an_attempt_beyond_the_limit_is_rejected_before_its_result_is_known(): void
+    {
+        foreach (range(1, 5) as $attempt) {
+            self::assertSame($attempt, $this->guard->registerAttempt(ThrottleScope::LOGIN, 'anton')->attempts);
+        }
+
+        try {
+            $this->guard->registerAttempt(ThrottleScope::LOGIN, 'anton');
+            self::fail('The sixth attempt must be rejected.');
+        } catch (AttemptsLockedException $exception) {
+            self::assertSame(3600, $exception->retryAfterSeconds);
+        }
+    }
+
+    #[Test]
+    public function the_last_allowed_attempt_locks_until_it_succeeds(): void
+    {
+        foreach (range(1, 4) as $ignored) {
+            $this->failAttempt('anton');
+        }
+
+        $last = $this->guard->registerAttempt(ThrottleScope::LOGIN, 'anton');
+
+        self::assertSame('2026-11-19T13:00:00+00:00', $last->lockedUntil?->format(DATE_ATOM));
+        $this->guard->clear(ThrottleScope::LOGIN, 'anton');
+        $this->guard->assertNotLocked(ThrottleScope::LOGIN, 'anton');
+        self::assertSame(1, $this->guard->registerAttempt(ThrottleScope::LOGIN, 'anton')->attempts);
+    }
+
+    #[Test]
+    public function counting_starts_again_after_the_lock_expires(): void
+    {
+        foreach (range(1, 5) as $ignored) {
+            $this->failAttempt('anton');
+        }
+
+        $this->clock->advance('+61 minutes');
+
+        self::assertSame(1, $this->guard->registerAttempt(ThrottleScope::LOGIN, 'anton')->attempts);
     }
 
     #[Test]
@@ -72,8 +115,15 @@ final class ThrottleGuardTest extends TestCase
     {
         parent::setUp();
 
-        $clock = FrozenClock::at('2026-11-19T12:00:00Z');
-        $this->throttle = new InMemoryLoginThrottle($clock);
-        $this->guard = new ThrottleGuard($this->throttle, $clock);
+        $this->clock = FrozenClock::at('2026-11-19T12:00:00Z');
+        $this->throttle = new InMemoryLoginThrottle($this->clock);
+        $this->guard = new ThrottleGuard($this->throttle, $this->clock);
+    }
+
+
+    private function failAttempt(string $login): void
+    {
+        $attempt = $this->guard->registerAttempt(ThrottleScope::LOGIN, $login);
+        $this->guard->registerFailure(ThrottleScope::LOGIN, $login, null, $attempt);
     }
 }

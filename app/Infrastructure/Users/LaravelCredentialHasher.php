@@ -10,13 +10,18 @@ use SensitiveParameter;
 
 final readonly class LaravelCredentialHasher implements CredentialHasherContract
 {
-    public function hash(#[SensitiveParameter] string $plain): string
-    {
+    public function hash(
+        #[SensitiveParameter]
+        string $plain,
+    ): string {
         return Hash::make($plain);
     }
 
-    public function verify(#[SensitiveParameter] string $plain, string $hash): bool
-    {
+    public function verify(
+        #[SensitiveParameter]
+        string $plain,
+        string $hash,
+    ): bool {
         return Hash::check($plain, $hash);
     }
 

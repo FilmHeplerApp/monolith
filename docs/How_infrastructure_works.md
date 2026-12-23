@@ -1007,71 +1007,44 @@ tests/Unit/Domain/Library/RatingTest.php
 
 ## Пример 11. Авторизация: токены и сессии
 
-Токены выпускает пакет `filmhelper/jwt-auth`. Приложение подключает его через свои контракты и не зависит
-от него за пределами `Infrastructure/Auth`.
+Токены выпускает пакет `filmhelper/jwt-auth`. Приложение работает с ним через `TokenIssuerContract`, и от пакета
+зависит только `Infrastructure/Auth`. Правила, эндпоинты и коды ошибок — в
+[документации задачи](tasks/auth/Auth.md).
 
 Пара токенов:
 
 - access-токен — JWT с подписью EdDSA, живёт `jwt.access_ttl` (15 минут). В нём `sub` (id пользователя),
   `sid` (id сессии) и `role`;
-- refresh-токен — случайная строка, живёт `jwt.refresh_ttl` (30 дней) и меняется при каждом обновлении
-  (ротация). Повтор старого refresh-токена в течение `jwt.reuse_grace` (10 секунд) даёт `409`,
-  позже считается кражей и отзывает всю сессию;
-- сессия живёт не дольше `jwt.session_absolute_ttl` (90 дней) от входа, даже если её постоянно обновлять.
+- refresh-токен — случайная строка, живёт `jwt.refresh_ttl` (30 дней) и меняется при каждом обновлении;
+- сессия живёт не дольше `jwt.session_absolute_ttl` (90 дней) от входа.
 
 Где что хранится:
 
 ```text
-auth_sessions          сессия: устройство, expires_at (срок текущего refresh-токена),
-                       absolute_expires_at, revoked_at и revoke_reason
-auth_refresh_tokens    хэши refresh-токенов сессии, открытый токен не хранится
-Redis auth:session_state:{sid}       активна ли сессия, кэш на jwt.session_state_cache_ttl
-Redis auth:login_failures / login_lock, auth:reset_failures / reset_lock
-                       счётчики неудачных попыток входа и сброса пароля
-Redis auth:password_reset:{sha256}   одноразовый reset-токен на auth.password_reset_ttl
-Redis auth:last_active_touch:{id}    отметка, что last_active_at недавно обновлён
+auth_sessions                      сессии и их устройства, revoked_at и revoke_reason
+auth_refresh_tokens                хэши refresh-токенов, открытый токен не хранится
+Redis auth:session_state:{sid}     активна ли сессия, кэш на jwt.session_state_cache_ttl
+Redis auth:{login|reset}_failures, auth:{login|reset}_lock
+                                   попытки входа и сброса пароля, блокировка
+Redis auth:password_reset:{sha256} одноразовый reset-токен
 ```
 
 Где лежит код:
 
 ```text
 app/
-├─ Application/Auth/
-│  ├─ UseCases/          регистрация, вход, refresh, выход, сессии, сброс пароля
-│  ├─ Contracts/         TokenIssuerContract, LoginThrottleContract, PasswordResetTokenStoreContract
-│  └─ Services/          ThrottleGuard, UserByLoginFinder
-├─ Infrastructure/Auth/
-│  ├─ JwtTokenIssuer.php             адаптер пакета к TokenIssuerContract
-│  ├─ PostgresSessionStore.php       хранилище сессий для пакета
-│  ├─ CachedSessionStateChecker.php  проверка сессии: Redis, при промахе — БД
-│  └─ PackageClockAdapter.php        часы пакета берут время из ClockContract
-└─ Interfaces/Http/
-   ├─ Controllers/Auth/  по одному контроллеру на эндпоинт
-   └─ Middleware/        AuthenticateWithJwt (auth.jwt), RequireRole (role), TouchLastActiveAt
+├─ Application/Auth/       use cases, контракты, ThrottleGuard
+├─ Infrastructure/Auth/    JwtTokenIssuer, PostgresSessionStore, CachedSessionStateChecker, CacheLoginThrottle
+└─ Interfaces/Http/        контроллеры Auth, middleware auth.jwt, role, TouchLastActiveAt
 ```
 
-Как проходит авторизованный запрос (группы middleware `user` и `admin`):
+Авторизованный запрос (группы `user` и `admin`) проходит `AuthenticateWithJwt`: подпись и срок access-токена,
+состояние сессии через `CachedSessionStateChecker`, загрузка пользователя (роль и блокировка берутся из БД).
+Middleware стоит в приоритете раньше `throttle`, поэтому лимитер считает вошедшего пользователя по id.
 
-```text
-AuthenticateWithJwt
-    -> проверяет подпись и срок access-токена
-    -> CachedSessionStateChecker: сессия не отозвана и не истекла
-    -> загружает пользователя: удалён -> 401, заблокирован -> 403
-    -> кладёт AuthenticatedUser в атрибуты запроса, id пользователя — в $request->user()
-RequireRole                 роль берётся из БД, а не из токена: смена роли действует сразу
-TouchLastActiveAt           после ответа обновляет last_active_at не чаще раза
-                            в auth.last_active_touch_seconds
-```
-
-`AuthenticateWithJwt` стоит в приоритете раньше `throttle`, поэтому лимитер `api` считает запросы
-вошедшего пользователя по его id, а не по IP.
-
-Отзыв сессии (выход, смена пароля, повтор refresh-токена) пишет `revoked_at` в БД и сразу помечает
-сессию в Redis. Поэтому её access-токен перестаёт работать на следующем же запросе, не дожидаясь
-истечения 15 минут.
-
-Команда `auth:prune-sessions` раз в сутки (04:30 UTC) удаляет сессии, которые отозваны или истекли
-больше 30 дней назад, вместе с их refresh-токенами.
+Отзыв сессии пишет `revoked_at` в БД и сразу помечает сессию в Redis: access-токен перестаёт работать
+на следующем запросе. Команда `auth:prune-sessions` раз в сутки удаляет сессии, отозванные или истёкшие
+раньше `auth.new_device_window_days` (180 дней) назад: по ним вход определяет, знакомо ли устройство.
 
 ## Где держать консольные команды
 

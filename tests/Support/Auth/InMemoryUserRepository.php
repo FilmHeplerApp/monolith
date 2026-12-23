@@ -54,6 +54,11 @@ final class InMemoryUserRepository implements UserRepository
         return $this->users[$id] ?? null;
     }
 
+    public function findByIdForShare(int $id): ?User
+    {
+        return $this->findById($id);
+    }
+
     public function findByEmail(Email $email): ?User
     {
         return array_find($this->users, static fn (User $user): bool => $user->email->getValue() === $email->getValue());

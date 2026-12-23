@@ -12,7 +12,8 @@ use Tests\Support\FrozenClock;
 
 final class InMemoryLoginThrottle implements LoginThrottleContract
 {
-    public array $failures = [];
+    public array $attempts = [];
+    public array $attemptsExpireAt = [];
     public array $locks = [];
 
 
@@ -30,32 +31,61 @@ final class InMemoryLoginThrottle implements LoginThrottleContract
         return $until !== null && $until > $this->clock->now() ? $until : null;
     }
 
-    public function registerFailure(ThrottleScope $scope, string $login): ThrottleState
+    public function registerAttempt(ThrottleScope $scope, string $login): ThrottleState
     {
         $key = self::key($scope, $login);
-        $failures = ($this->failures[$key] ?? 0) + 1;
-        $this->failures[$key] = $failures;
+        $attempts = $this->attemptsOf($scope, $login) + 1;
+        $this->attempts[$key] = $attempts;
 
-        if ($failures < $this->maxAttempts) {
-            return new ThrottleState($failures);
+        if ($attempts === 1) {
+            $this->attemptsExpireAt[$key] = $this->expiresAt();
         }
 
-        unset($this->failures[$key]);
-        $this->locks[$key] = $this->clock->now()->modify(sprintf('+%d seconds', $this->lockSeconds));
+        if ($attempts > $this->maxAttempts) {
+            return new ThrottleState($attempts, $this->lockedUntil($scope, $login) ?? $this->lock($key), rejected: true);
+        }
 
-        return new ThrottleState($failures, $this->locks[$key]);
+        if ($attempts < $this->maxAttempts) {
+            return new ThrottleState($attempts);
+        }
+
+        return new ThrottleState($attempts, $this->lock($key));
     }
 
     public function clear(ThrottleScope $scope, string $login): void
     {
-        unset($this->failures[self::key($scope, $login)]);
+        $key = self::key($scope, $login);
+        unset($this->attempts[$key], $this->attemptsExpireAt[$key], $this->locks[$key]);
     }
 
-    public function failuresOf(ThrottleScope $scope, string $login): int
+    public function attemptsOf(ThrottleScope $scope, string $login): int
     {
-        return $this->failures[self::key($scope, $login)] ?? 0;
+        $key = self::key($scope, $login);
+        $expiresAt = $this->attemptsExpireAt[$key] ?? null;
+
+        if ($expiresAt !== null && $expiresAt <= $this->clock->now()) {
+            unset($this->attempts[$key], $this->attemptsExpireAt[$key]);
+        }
+
+        return $this->attempts[$key] ?? 0;
     }
 
+
+    private function lock(string $key): DateTimeImmutable
+    {
+        $lockedUntil = $this->locks[$key] ?? null;
+
+        if ($lockedUntil === null || $lockedUntil <= $this->clock->now()) {
+            $this->locks[$key] = $this->expiresAt();
+        }
+
+        return $this->locks[$key];
+    }
+
+    private function expiresAt(): DateTimeImmutable
+    {
+        return $this->clock->now()->modify(sprintf('+%d seconds', $this->lockSeconds));
+    }
 
     private static function key(ThrottleScope $scope, string $login): string
     {

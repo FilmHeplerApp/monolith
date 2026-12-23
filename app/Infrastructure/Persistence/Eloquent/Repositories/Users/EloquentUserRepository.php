@@ -61,6 +61,17 @@ final class EloquentUserRepository implements UserRepository
         return $this->toDomain($model);
     }
 
+    public function findByIdForShare(int $id): ?User
+    {
+        $model = UserModel::query()->sharedLock()->find($id);
+
+        if ($model === null) {
+            return null;
+        }
+
+        return $this->toDomain($model);
+    }
+
     public function findByEmail(Email $email): ?User
     {
         $model = $this->whereEmail(UserModel::query(), $email)->first();

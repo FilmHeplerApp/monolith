@@ -12,11 +12,18 @@ use App\Domain\Users\ValueObjects\User\Nickname;
 
 final readonly class UserByLoginFinder
 {
+    private const string CONTROL_CHARACTER = '/\p{Cc}/u';
+
+
     public function __construct(private UserRepository $users) {}
 
 
     public function find(string $login): ?User
     {
+        if (preg_match(self::CONTROL_CHARACTER, $login) !== 0) {
+            return null;
+        }
+
         try {
             return str_contains($login, '@')
                 ? $this->users->findByEmail(Email::createFromString($login))

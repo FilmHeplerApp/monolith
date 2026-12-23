@@ -218,7 +218,7 @@ To rotate keys, move the current `JWT_SIGNING_KEY_ID` and `JWT_VERIFICATION_PUBL
 valid until they expire.
 
 Settings are in `config/jwt.php` and `config/auth.php` (`JWT_*` and `AUTH_*` variables in `.env.example`).
-How tokens, sessions and revocation work is described in `docs/How_infrastructure_works.md`.
+See [the authentication documentation](docs/tasks/auth/Auth.md).
 
 ## Useful Commands
 

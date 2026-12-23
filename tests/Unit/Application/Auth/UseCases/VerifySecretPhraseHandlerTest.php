@@ -47,7 +47,7 @@ final class VerifySecretPhraseHandlerTest extends TestCase
 
         self::assertInstanceOf(InvalidSecretPhraseException::class, $exception);
         self::assertSame([LoginHandler::DUMMY_PASSWORD_HASH], $this->hasher->verifiedAgainst);
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::PASSWORD_RESET, 'nobody'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::PASSWORD_RESET, 'nobody'));
         self::assertSame([], $this->resetTokens->issuedFor);
     }
 
@@ -60,7 +60,7 @@ final class VerifySecretPhraseHandlerTest extends TestCase
 
         self::assertInstanceOf(InvalidSecretPhraseException::class, $exception);
         self::assertSame([LoginHandler::DUMMY_PASSWORD_HASH], $this->hasher->verifiedAgainst);
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::PASSWORD_RESET, 'anton'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::PASSWORD_RESET, 'anton'));
     }
 
     #[Test]
@@ -71,7 +71,7 @@ final class VerifySecretPhraseHandlerTest extends TestCase
         $exception = $this->failVerify('anton', 'елка дом кот');
 
         self::assertInstanceOf(InvalidSecretPhraseException::class, $exception);
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::PASSWORD_RESET, 'anton'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::PASSWORD_RESET, 'anton'));
         self::assertSame([], $this->resetTokens->issuedFor);
     }
 
@@ -85,7 +85,7 @@ final class VerifySecretPhraseHandlerTest extends TestCase
 
         self::assertSame(RecordingPasswordResetTokenStore::TOKEN, $token->token);
         self::assertSame([$user->id], $this->resetTokens->issuedFor);
-        self::assertSame(0, $this->throttle->failuresOf(ThrottleScope::PASSWORD_RESET, 'anton'));
+        self::assertSame(0, $this->throttle->attemptsOf(ThrottleScope::PASSWORD_RESET, 'anton'));
     }
 
 

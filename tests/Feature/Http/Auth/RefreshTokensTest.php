@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Application\Auth\Events\UserLoggedOut;
 use App\Domain\Users\Enums\User\UserStatus;
 use App\Infrastructure\Persistence\Eloquent\Models\Auth\AuthSession;
 use App\Infrastructure\Persistence\Eloquent\Models\User as UserModel;
+use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
 
 final class RefreshTokensTest extends AuthApiTestCase
@@ -45,7 +47,9 @@ final class RefreshTokensTest extends AuthApiTestCase
     #[Test]
     public function a_reused_refresh_token_revokes_the_whole_session(): void
     {
-        $old = $this->issueTokens($this->createUser());
+        Event::fake([UserLoggedOut::class]);
+        $user = $this->createUser();
+        $old = $this->issueTokens($user);
         $new = $this->postJson(route('auth.refresh'), ['refresh_token' => $old->refreshToken])->assertOk();
         $this->advanceTime('+20 seconds');
 
@@ -61,6 +65,21 @@ final class RefreshTokensTest extends AuthApiTestCase
             'AUTH_SESSION_REVOKED',
         );
         self::assertSame('reuse_detected', AuthSession::query()->value(AuthSession::FIELD_REVOKE_REASON));
+        Event::assertDispatchedTimes(UserLoggedOut::class, 1);
+        Event::assertDispatched(UserLoggedOut::class, static fn (UserLoggedOut $event): bool => $event->userId === $user->id && $event->sessionId === $old->sessionId);
+    }
+
+    #[Test]
+    public function a_rejected_refresh_does_not_announce_a_logout(): void
+    {
+        Event::fake([UserLoggedOut::class]);
+        $old = $this->issueTokens($this->createUser());
+        $this->postJson(route('auth.refresh'), ['refresh_token' => $old->refreshToken])->assertOk();
+
+        $this->assertApiError($this->postJson(route('auth.refresh'), ['refresh_token' => $old->refreshToken]), 409, 'AUTH_REFRESH_TOKEN_ALREADY_ROTATED');
+        $this->assertApiError($this->postJson(route('auth.refresh'), ['refresh_token' => 'garbage']), 401, 'AUTH_REFRESH_TOKEN_INVALID');
+
+        Event::assertNotDispatched(UserLoggedOut::class);
     }
 
     #[Test]
@@ -86,12 +105,14 @@ final class RefreshTokensTest extends AuthApiTestCase
     #[Test]
     public function refresh_of_a_blocked_user_revokes_the_session(): void
     {
+        Event::fake([UserLoggedOut::class]);
         $user = $this->createUser();
         $tokens = $this->issueTokens($user);
         UserModel::query()->whereKey($user->id)->update([UserModel::FIELD_STATUS => UserStatus::BLOCKED->value]);
 
         $this->assertApiError($this->postJson(route('auth.refresh'), ['refresh_token' => $tokens->refreshToken]), 401, 'AUTH_SESSION_REVOKED');
         self::assertSame('account_unavailable', AuthSession::query()->value(AuthSession::FIELD_REVOKE_REASON));
+        Event::assertDispatched(UserLoggedOut::class, static fn (UserLoggedOut $event): bool => $event->userId === $user->id && $event->sessionId === $tokens->sessionId);
     }
 
     #[Test]
@@ -100,9 +121,11 @@ final class RefreshTokensTest extends AuthApiTestCase
         $user = $this->createUser();
         $tokens = $this->issueTokens($user);
         UserModel::query()->whereKey($user->id)->delete();
+        Event::fake([UserLoggedOut::class]);
 
         $this->assertApiError($this->postJson(route('auth.refresh'), ['refresh_token' => $tokens->refreshToken]), 401, 'AUTH_SESSION_REVOKED');
         self::assertSame('account_unavailable', AuthSession::query()->value(AuthSession::FIELD_REVOKE_REASON));
+        Event::assertDispatched(UserLoggedOut::class, static fn (UserLoggedOut $event): bool => $event->userId === $user->id && $event->sessionId === $tokens->sessionId);
     }
 
     #[Test]
@@ -167,6 +190,18 @@ final class RefreshTokensTest extends AuthApiTestCase
             401,
             'AUTH_REFRESH_TOKEN_INVALID',
         );
+    }
+
+    #[Test]
+    public function revoking_the_same_refresh_token_again_announces_the_logout_again(): void
+    {
+        Event::fake([UserLoggedOut::class]);
+        $tokens = $this->issueTokens($this->createUser());
+
+        $this->postJson(route('auth.revoke'), ['refresh_token' => $tokens->refreshToken])->assertNoContent();
+        $this->postJson(route('auth.revoke'), ['refresh_token' => $tokens->refreshToken])->assertNoContent();
+
+        Event::assertDispatchedTimes(UserLoggedOut::class, 2);
     }
 
 

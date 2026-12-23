@@ -82,14 +82,6 @@ final class FakeTokenIssuer implements DeviceHistoryContract, TokenIssuerContrac
         throw new LogicException('Not used by these tests.');
     }
 
-    public function revokeAllSessions(
-        int          $userId,
-        RevokeReason $reason,
-        ?string      $exceptSessionId = null,
-    ): int {
-        throw new LogicException('Not used by these tests.');
-    }
-
     public function listActiveSessions(int $userId): array
     {
         throw new LogicException('Not used by these tests.');

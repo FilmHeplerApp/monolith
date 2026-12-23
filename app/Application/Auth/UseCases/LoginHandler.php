@@ -7,7 +7,7 @@ namespace App\Application\Auth\UseCases;
 use App\Application\Auth\DTOs\AuthResult;
 use App\Application\Auth\DTOs\AuthSettings;
 use App\Application\Auth\DTOs\DeviceInfo;
-use App\Application\Auth\DTOs\IssuedSession;
+use App\Application\Auth\DTOs\ThrottleState;
 use App\Application\Auth\Enums\ThrottleScope;
 use App\Application\Auth\Events\UserLoggedIn;
 use App\Application\Auth\Exceptions\AccountBlockedException;
@@ -41,41 +41,49 @@ final readonly class LoginHandler
 
 
     public function handle(
-        string                        $login,
-        #[SensitiveParameter] string  $password,
-        DeviceInfo                    $device,
+        string     $login,
+        #[SensitiveParameter]
+        string     $password,
+        DeviceInfo $device,
     ): AuthResult {
         $login = trim($login);
         $this->throttle->assertNotLocked(ThrottleScope::LOGIN, $login);
+        $attempt = $this->throttle->registerAttempt(ThrottleScope::LOGIN, $login);
 
         $user = $this->finder->find($login);
 
         if (!$this->passwordMatches($user, $password)) {
-            $state = $this->throttle->registerFailure(ThrottleScope::LOGIN, $login, $device->ipAddress);
-
-            throw new InvalidCredentialsException(
-                failedAttempts: $state->failedAttempts,
-                suggestPasswordReset: $state->failedAttempts >= $this->settings->suggestResetAfterAttempts,
-            );
+            throw $this->invalidCredentials($login, $device, $attempt);
         }
 
         assert($user instanceof User && $user->id !== null);
 
         if ($user->status === UserStatus::BLOCKED) {
-            throw new AccountBlockedException;
+            throw $this->accountBlocked($login);
         }
 
         $user = $this->rehashIfNeeded($user, $password);
-        $this->throttle->clear(ThrottleScope::LOGIN, $login);
         $userId = $user->id;
 
-        $session = $this->transactions->run(function () use ($user, $userId, $device): IssuedSession {
-            $session = $this->sessionTokens->issue($user, $device, detectNewDevice: true);
+        [$user, $session] = $this->transactions->run(function () use ($user, $userId, $password, $login, $device, $attempt): array {
+            $current = $this->users->findByIdForShare($userId);
+
+            if ($current === null || !$this->passwordStillMatches($user, $current, $password)) {
+                throw $this->invalidCredentials($login, $device, $attempt);
+            }
+
+            if ($current->status === UserStatus::BLOCKED) {
+                throw $this->accountBlocked($login);
+            }
+
+            $session = $this->sessionTokens->issue($current, $device, detectNewDevice: true);
             $sessionId = $session->tokens->sessionId;
             $this->transactions->afterCommit(static fn () => UserLoggedIn::dispatch($userId, $sessionId));
 
-            return $session;
+            return [$current, $session];
         });
+
+        $this->throttle->clear(ThrottleScope::LOGIN, $login);
 
         Log::info('User logged in.', [
             'user_id' => $userId,
@@ -88,8 +96,11 @@ final readonly class LoginHandler
     }
 
 
-    private function passwordMatches(?User $user, #[SensitiveParameter] string $password): bool
-    {
+    private function passwordMatches(
+        ?User  $user,
+        #[SensitiveParameter]
+        string $password,
+    ): bool {
         if ($user === null) {
             $this->hasher->verify($password, self::DUMMY_PASSWORD_HASH);
 
@@ -99,8 +110,42 @@ final readonly class LoginHandler
         return $this->hasher->verify($password, $user->password->getValue());
     }
 
-    private function rehashIfNeeded(User $user, #[SensitiveParameter] string $password): User
+    private function passwordStillMatches(
+        User   $verified,
+        User   $current,
+        #[SensitiveParameter]
+        string $password,
+    ): bool {
+        $hash = $current->password->getValue();
+
+        return $hash === $verified->password->getValue() || $this->hasher->verify($password, $hash);
+    }
+
+    private function invalidCredentials(
+        string        $login,
+        DeviceInfo    $device,
+        ThrottleState $attempt,
+    ): InvalidCredentialsException {
+        $this->throttle->registerFailure(ThrottleScope::LOGIN, $login, $device->ipAddress, $attempt);
+
+        return new InvalidCredentialsException(
+            failedAttempts: $attempt->attempts,
+            suggestPasswordReset: $attempt->attempts >= $this->settings->suggestResetAfterAttempts,
+        );
+    }
+
+    private function accountBlocked(string $login): AccountBlockedException
     {
+        $this->throttle->clear(ThrottleScope::LOGIN, $login);
+
+        return new AccountBlockedException;
+    }
+
+    private function rehashIfNeeded(
+        User   $user,
+        #[SensitiveParameter]
+        string $password,
+    ): User {
         if (!$this->hasher->needsRehash($user->password->getValue())) {
             return $user;
         }

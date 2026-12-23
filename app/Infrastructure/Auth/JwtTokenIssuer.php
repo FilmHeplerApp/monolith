@@ -48,24 +48,27 @@ final readonly class JwtTokenIssuer implements TokenIssuerContract
         ));
     }
 
-    public function refresh(#[SensitiveParameter] string $refreshToken, Closure $resolveUser): IssuedTokens
-    {
+    public function refresh(
+        #[SensitiveParameter]
+        string  $refreshToken,
+        Closure $resolveUser,
+    ): IssuedTokens {
         try {
             return self::toIssuedTokens($this->tokens->refresh(
                 $refreshToken,
                 static fn (Session $session): array => self::claims($resolveUser((int) $session->subject, $session->id)),
             ));
         } catch (RefreshTokenReusedException $exception) {
-            $this->logReuse($refreshToken);
-
-            throw AuthTokenException::fromReason($exception->reason(), $exception);
+            throw AuthTokenException::reused($this->reusedSessionOwner($refreshToken), $exception);
         } catch (TokenException $exception) {
             throw AuthTokenException::fromReason($exception->reason(), $exception);
         }
     }
 
-    public function validateAccess(#[SensitiveParameter] string $accessToken): AccessTokenPayload
-    {
+    public function validateAccess(
+        #[SensitiveParameter]
+        string $accessToken,
+    ): AccessTokenPayload {
         try {
             $claims = $this->tokens->validateAccessToken($accessToken);
         } catch (TokenException $exception) {
@@ -90,8 +93,11 @@ final readonly class JwtTokenIssuer implements TokenIssuerContract
         $this->tokens->revokeSession($sessionId, $reason->value);
     }
 
-    public function revokeSessionByRefreshToken(#[SensitiveParameter] string $refreshToken, RevokeReason $reason): SessionOwner
-    {
+    public function revokeSessionByRefreshToken(
+        #[SensitiveParameter]
+        string       $refreshToken,
+        RevokeReason $reason,
+    ): SessionOwner {
         try {
             $sessionId = RefreshToken::parse($refreshToken)->sessionId;
             $this->tokens->revokeSessionByRefreshToken($refreshToken, $reason->value);
@@ -110,14 +116,6 @@ final readonly class JwtTokenIssuer implements TokenIssuerContract
         RevokeReason $reason,
     ): bool {
         return $this->tokens->revokeSessionForSubject((string) $userId, $sessionId, $reason->value);
-    }
-
-    public function revokeAllSessions(
-        int          $userId,
-        RevokeReason $reason,
-        ?string      $exceptSessionId = null,
-    ): int {
-        return $this->tokens->revokeAllSessions((string) $userId, $reason->value, $exceptSessionId);
     }
 
     public function listActiveSessions(int $userId): array
@@ -170,8 +168,10 @@ final readonly class JwtTokenIssuer implements TokenIssuerContract
         );
     }
 
-    private function logReuse(#[SensitiveParameter] string $refreshToken): void
-    {
+    private function reusedSessionOwner(
+        #[SensitiveParameter]
+        string $refreshToken,
+    ): ?SessionOwner {
         $sessionId = RefreshToken::parse($refreshToken)->sessionId;
         $session = $this->sessions->findSession($sessionId);
 
@@ -179,5 +179,11 @@ final readonly class JwtTokenIssuer implements TokenIssuerContract
             'user_id' => $session?->subject,
             'session_id' => $sessionId,
         ]);
+
+        if ($session === null || !UserSubject::isValid($session->subject)) {
+            return null;
+        }
+
+        return new SessionOwner((int) $session->subject, $session->id);
     }
 }

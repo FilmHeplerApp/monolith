@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Application\Auth\Contracts\TokenIssuerContract;
 use App\Application\Auth\Events\UserPasswordChanged;
 use App\Domain\Users\Entities\User;
 use App\Domain\Users\Repositories\UserRepository;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\Support\Auth\ConflictingUserRepository;
 
 final class PasswordResetTest extends AuthApiTestCase
@@ -56,6 +58,18 @@ final class PasswordResetTest extends AuthApiTestCase
         );
         $this->assertApiError(
             $this->postJson(route('auth.password_reset.verify'), ['login' => 'nobody', 'secret_phrase' => self::PHRASE]),
+            401,
+            'AUTH_INVALID_SECRET_PHRASE',
+        );
+    }
+
+    #[Test]
+    public function a_control_character_in_the_login_finds_no_user(): void
+    {
+        $this->userWithPhrase();
+
+        $this->assertApiError(
+            $this->postJson(route('auth.password_reset.verify'), ['login' => "anton\0zz", 'secret_phrase' => self::PHRASE]),
             401,
             'AUTH_INVALID_SECRET_PHRASE',
         );
@@ -151,6 +165,24 @@ final class PasswordResetTest extends AuthApiTestCase
             AuthSession::query()->whereKey([$first->sessionId, $second->sessionId])->pluck(AuthSession::FIELD_REVOKE_REASON)->all(),
         );
         Event::assertDispatched(UserPasswordChanged::class, static fn (UserPasswordChanged $event): bool => $event->userId === $user->id);
+    }
+
+    #[Test]
+    public function a_failed_session_revocation_keeps_the_old_password(): void
+    {
+        Event::fake([UserPasswordChanged::class]);
+        $user = $this->userWithPhrase();
+        $session = $this->issueTokens($user);
+        $resetToken = $this->resetToken();
+        $this->mock(TokenIssuerContract::class)
+            ->shouldReceive('listActiveSessions')
+            ->andThrow(new RuntimeException('Sessions are unavailable.'));
+
+        $this->assertApiError($this->complete($resetToken), 500, 'INTERNAL_ERROR');
+
+        self::assertTrue(Hash::check(self::PASSWORD, (string) UserModel::query()->whereKey($user->id)->value(UserModel::FIELD_PASSWORD)));
+        self::assertNull(AuthSession::query()->whereKey($session->sessionId)->value(AuthSession::FIELD_REVOKED_AT));
+        Event::assertNotDispatched(UserPasswordChanged::class);
     }
 
     #[Test]

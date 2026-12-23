@@ -8,10 +8,12 @@ use Illuminate\Auth\GenericUser;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Http\ApiTestCase;
 use Tests\Support\CreatesUserPreferencesSchema;
+use Tests\Support\UsesIsolatedPostgresSchema;
 
 final class RateLimitTest extends ApiTestCase
 {
     use CreatesUserPreferencesSchema;
+    use UsesIsolatedPostgresSchema;
 
 
     #[Test]

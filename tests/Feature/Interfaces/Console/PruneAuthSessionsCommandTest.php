@@ -17,7 +17,7 @@ use Tests\Feature\Http\Auth\AuthApiTestCase;
 final class PruneAuthSessionsCommandTest extends AuthApiTestCase
 {
     #[Test]
-    public function it_deletes_only_sessions_finished_more_than_thirty_days_ago(): void
+    public function it_deletes_only_sessions_finished_longer_ago_than_the_new_device_window(): void
     {
         $user = $this->createUser();
         $oldRevoked = $this->issueTokens($user);
@@ -25,7 +25,7 @@ final class PruneAuthSessionsCommandTest extends AuthApiTestCase
         $active = $this->issueTokens($user);
         $this->advanceTime('+1 day');
         $this->revoke($oldRevoked->sessionId);
-        $this->advanceTime('+30 days');
+        $this->advanceTime('+180 days');
         $this->revoke($recentRevoked->sessionId);
         $this->advanceTime('+1 day');
 
@@ -49,17 +49,17 @@ final class PruneAuthSessionsCommandTest extends AuthApiTestCase
         $this->advanceTime('+2 days');
         $this->artisan('auth:prune-sessions')->expectsOutput('Deleted sessions: 0.');
 
-        $this->advanceTime('+30 days');
+        $this->advanceTime('+180 days');
         $this->artisan('auth:prune-sessions')->expectsOutput('Deleted sessions: 1.');
     }
 
     #[Test]
-    public function it_keeps_a_revoked_session_until_thirty_days_have_fully_passed(): void
+    public function it_keeps_a_revoked_session_until_the_new_device_window_has_fully_passed(): void
     {
         $tokens = $this->issueTokens($this->createUser());
         $this->revoke($tokens->sessionId);
 
-        $this->advanceTime('+30 days');
+        $this->advanceTime('+180 days');
         $this->artisan('auth:prune-sessions')->expectsOutput('Deleted sessions: 0.')->assertSuccessful();
 
         $this->advanceTime('+1 second');
@@ -74,7 +74,7 @@ final class PruneAuthSessionsCommandTest extends AuthApiTestCase
         $sameUser = $this->issueTokens($user);
         $otherUser = $this->issueTokens($this->createUser(nickname: 'second', email: 'second@example.com'));
         $this->revoke($revoked->sessionId);
-        $this->advanceTime('+31 days');
+        $this->advanceTime('+181 days');
 
         $this->artisan('auth:prune-sessions')->expectsOutput('Deleted sessions: 1.')->assertSuccessful();
 

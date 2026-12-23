@@ -14,8 +14,10 @@ final readonly class PasswordPolicy
     public const array FORBIDDEN_CHARACTERS = ['$', '£', '@', '#'];
 
 
-    public function assertAllowed(#[SensitiveParameter] string $plainPassword): void
-    {
+    public function assertAllowed(
+        #[SensitiveParameter]
+        string $plainPassword,
+    ): void {
         if (preg_match('//u', $plainPassword) !== 1 || preg_match('/\p{Cc}/u', $plainPassword) === 1) {
             throw InvalidUserValueException::passwordInvalidCharacter();
         }

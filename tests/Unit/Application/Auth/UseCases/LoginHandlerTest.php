@@ -8,6 +8,7 @@ use App\Application\Auth\DTOs\AuthSettings;
 use App\Application\Auth\DTOs\DeviceInfo;
 use App\Application\Auth\Enums\ThrottleScope;
 use App\Application\Auth\Events\UserLoggedIn;
+use App\Application\Auth\Events\UserLoggedInFromNewDevice;
 use App\Application\Auth\Exceptions\AccountBlockedException;
 use App\Application\Auth\Exceptions\AttemptsLockedException;
 use App\Application\Auth\Exceptions\InvalidCredentialsException;
@@ -16,6 +17,7 @@ use App\Application\Auth\Services\UserByLoginFinder;
 use App\Application\Auth\UseCases\IssueSessionTokens;
 use App\Application\Auth\UseCases\LoginHandler;
 use App\Domain\Users\Entities\User;
+use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\Enums\User\UserStatus;
 use App\Domain\Users\Policies\BirthdayPolicy;
 use App\Domain\Users\ValueObjects\User\Birthday;
@@ -58,7 +60,7 @@ final class LoginHandlerTest extends TestCase
         self::assertFalse($exception->suggestPasswordReset);
         self::assertSame([LoginHandler::DUMMY_PASSWORD_HASH], $this->hasher->verifiedAgainst);
         self::assertSame(PASSWORD_BCRYPT, password_get_info(LoginHandler::DUMMY_PASSWORD_HASH)['algo']);
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'nobody'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'nobody'));
     }
 
     #[Test]
@@ -98,13 +100,97 @@ final class LoginHandlerTest extends TestCase
     }
 
     #[Test]
+    public function a_password_reset_during_the_password_check_rejects_the_login(): void
+    {
+        Event::fake([UserLoggedIn::class, UserLoggedInFromNewDevice::class]);
+        $user = $this->createUser();
+        $this->hasher->beforeVerify = function () use ($user): void {
+            $this->users->save($user->changePassword(PasswordHash::createFromHash($this->hasher->hash('New-password1'))));
+        };
+
+        $exception = $this->failLogin('anton', self::PASSWORD);
+
+        self::assertInstanceOf(InvalidCredentialsException::class, $exception);
+        self::assertSame(1, $exception->failedAttempts);
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'anton'));
+        self::assertSame([], $this->tokens->sessions);
+        Event::assertNotDispatched(UserLoggedIn::class);
+        Event::assertNotDispatched(UserLoggedInFromNewDevice::class);
+    }
+
+    #[Test]
+    public function a_block_during_the_password_check_rejects_the_login(): void
+    {
+        Event::fake([UserLoggedIn::class, UserLoggedInFromNewDevice::class]);
+        $user = $this->createUser();
+        $this->hasher->beforeVerify = function () use ($user): void {
+            $this->users->save($this->changed($user, status: UserStatus::BLOCKED));
+        };
+
+        self::assertInstanceOf(AccountBlockedException::class, $this->failLogin('anton', self::PASSWORD));
+        self::assertSame([], $this->tokens->sessions);
+        Event::assertNotDispatched(UserLoggedIn::class);
+        Event::assertNotDispatched(UserLoggedInFromNewDevice::class);
+    }
+
+    #[Test]
+    public function a_parallel_rehash_of_the_same_password_does_not_reject_the_login(): void
+    {
+        $user = $this->createUser();
+        $this->hasher->beforeVerify = function () use ($user): void {
+            $this->users->save($user->changePassword(PasswordHash::createFromHash($this->hasher->hash(self::PASSWORD))));
+        };
+
+        $this->handler->handle('anton', self::PASSWORD, $this->device());
+
+        self::assertCount(1, $this->tokens->sessions);
+        self::assertCount(2, $this->hasher->verifiedAgainst);
+    }
+
+    #[Test]
+    public function an_unchanged_user_is_not_checked_twice_and_the_session_gets_the_current_role(): void
+    {
+        $user = $this->createUser();
+        $this->hasher->beforeVerify = function () use ($user): void {
+            $this->users->save($this->changed($user, role: UserRole::MODERATOR));
+        };
+
+        $result = $this->handler->handle('anton', self::PASSWORD, $this->device());
+
+        self::assertSame(UserRole::MODERATOR, $result->user->role);
+        self::assertCount(1, $this->hasher->verifiedAgainst);
+    }
+
+    #[Test]
+    public function a_parallel_attempt_beyond_the_limit_is_rejected_before_the_password_check(): void
+    {
+        $this->createUser();
+        foreach (range(1, 4) as $attempt) {
+            $this->failLogin('anton', 'wrong-password');
+        }
+        $this->hasher->verifiedAgainst = [];
+        $parallel = null;
+        $this->hasher->beforeVerify = function () use (&$parallel): void {
+            $parallel = $this->failLogin('anton', self::PASSWORD);
+        };
+
+        $exception = $this->failLogin('anton', 'wrong-password');
+
+        self::assertInstanceOf(InvalidCredentialsException::class, $exception);
+        self::assertSame(5, $exception->failedAttempts);
+        self::assertInstanceOf(AttemptsLockedException::class, $parallel);
+        self::assertCount(1, $this->hasher->verifiedAgainst);
+        self::assertSame([], $this->tokens->sessions);
+    }
+
+    #[Test]
     public function a_blocked_user_with_the_right_password_is_told_so_without_a_failure(): void
     {
         $this->createUser(UserStatus::BLOCKED);
 
         self::assertInstanceOf(AccountBlockedException::class, $this->failLogin('anton', self::PASSWORD));
         self::assertInstanceOf(InvalidCredentialsException::class, $this->failLogin('anton', 'wrong-password'));
-        self::assertSame(1, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'anton'));
+        self::assertSame(1, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'anton'));
         self::assertSame([], $this->tokens->sessions);
     }
 
@@ -118,7 +204,7 @@ final class LoginHandlerTest extends TestCase
         $result = $this->handler->handle(' anton ', self::PASSWORD, $this->device());
 
         self::assertSame($user->id, $result->user->id);
-        self::assertSame(0, $this->throttle->failuresOf(ThrottleScope::LOGIN, 'anton'));
+        self::assertSame(0, $this->throttle->attemptsOf(ThrottleScope::LOGIN, 'anton'));
         self::assertSame('access-'.$result->tokens->sessionId, $result->tokens->accessToken);
         Event::assertDispatched(
             UserLoggedIn::class,
@@ -165,7 +251,15 @@ final class LoginHandlerTest extends TestCase
             return $user;
         }
 
-        return $this->users->save(User::reconstitute(
+        return $this->users->save($this->changed($user, status: $status));
+    }
+
+    private function changed(
+        User       $user,
+        ?UserStatus $status = null,
+        ?UserRole  $role = null,
+    ): User {
+        return User::reconstitute(
             id: $user->id,
             version: $user->version,
             nickname: $user->nickname,
@@ -173,13 +267,13 @@ final class LoginHandlerTest extends TestCase
             password: $user->password,
             avatarKey: $user->avatarKey,
             embedding: $user->embedding,
-            status: $status,
+            status: $status ?? $user->status,
             isActive: $user->isActive,
-            role: $user->role,
+            role: $role ?? $user->role,
             lastActiveAt: $user->lastActiveAt,
             birthday: $user->birthday,
             secretPhraseHash: $user->secretPhraseHash,
-        ));
+        );
     }
 
     private function failLogin(string $login, string $password): Throwable

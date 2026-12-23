@@ -32,30 +32,54 @@ final readonly class CacheLoginThrottle implements LoginThrottleContract
         return new DateTimeImmutable()->setTimestamp((int) $until);
     }
 
-    public function registerFailure(ThrottleScope $scope, string $login): ThrottleState
+    public function registerAttempt(ThrottleScope $scope, string $login): ThrottleState
     {
-        $failuresKey = $this->failuresKey($scope, $login);
-        $this->cache->add($failuresKey, 0, $this->lockSeconds);
-        $failures = (int) $this->cache->increment($failuresKey);
+        $attempts = $this->incrementAttempts($scope, $login);
 
-        if ($failures < $this->maxAttempts) {
-            return new ThrottleState($failures);
+        if ($attempts > $this->maxAttempts) {
+            return new ThrottleState(
+                $attempts,
+                $this->lockedUntil($scope, $login) ?? $this->lock($scope, $login),
+                rejected: true,
+            );
         }
 
-        $lockedUntil = $this->clock->now()->modify(sprintf('+%d seconds', $this->lockSeconds));
-        $this->cache->put($this->lockKey($scope, $login), $lockedUntil->getTimestamp(), $this->lockSeconds);
-        $this->cache->forget($failuresKey);
+        if ($attempts < $this->maxAttempts) {
+            return new ThrottleState($attempts);
+        }
 
-        return new ThrottleState($failures, $lockedUntil);
+        return new ThrottleState($attempts, $this->lock($scope, $login));
     }
 
     public function clear(ThrottleScope $scope, string $login): void
     {
-        $this->cache->forget($this->failuresKey($scope, $login));
+        $this->cache->forget($this->attemptsKey($scope, $login));
+        $this->cache->forget($this->lockKey($scope, $login));
     }
 
 
-    private function failuresKey(ThrottleScope $scope, string $login): string
+    private function incrementAttempts(ThrottleScope $scope, string $login): int
+    {
+        $attemptsKey = $this->attemptsKey($scope, $login);
+        $this->cache->add($attemptsKey, 0, $this->lockSeconds);
+        $attempts = (int) $this->cache->increment($attemptsKey);
+
+        if ($attempts === 1) {
+            $this->cache->touch($attemptsKey, $this->lockSeconds);
+        }
+
+        return $attempts;
+    }
+
+    private function lock(ThrottleScope $scope, string $login): DateTimeImmutable
+    {
+        $lockedUntil = $this->clock->now()->modify(sprintf('+%d seconds', $this->lockSeconds));
+        $this->cache->add($this->lockKey($scope, $login), $lockedUntil->getTimestamp(), $this->lockSeconds);
+
+        return $this->lockedUntil($scope, $login) ?? $lockedUntil;
+    }
+
+    private function attemptsKey(ThrottleScope $scope, string $login): string
     {
         return sprintf('auth:%s_failures:%s', $scope->value, self::subject($login));
     }

@@ -9,7 +9,8 @@ use DateTimeImmutable;
 final readonly class ThrottleState
 {
     public function __construct(
-        public int                $failedAttempts,
+        public int                $attempts,
         public ?DateTimeImmutable $lockedUntil = null,
+        public bool               $rejected = false,
     ) {}
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Auth;
 
+use App\Application\Auth\Contracts\TokenIssuerContract;
 use App\Application\Auth\Events\UserLoggedOut;
 use App\Domain\Users\Enums\UserPreference\InterfaceType;
 use App\Domain\Users\Enums\UserPreference\Language;
@@ -12,6 +13,7 @@ use App\Infrastructure\Persistence\Eloquent\Models\Auth\AuthSession;
 use App\Infrastructure\Persistence\Eloquent\Models\UserPreference as UserPreferenceModel;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\Auth\HookedTokenIssuer;
 
 final class SessionsTest extends AuthApiTestCase
 {
@@ -68,6 +70,56 @@ final class SessionsTest extends AuthApiTestCase
             ->assertOk()
             ->assertJsonPath('data.revoked_sessions', 2);
 
+        $this->assertApiError($this->withToken($current->accessToken)->getJson(route('auth.sessions.index')), 401, 'AUTH_SESSION_REVOKED');
+    }
+
+    #[Test]
+    public function a_session_opened_during_logout_all_is_revoked_with_an_event(): void
+    {
+        Event::fake([UserLoggedOut::class]);
+        $user = $this->createUser();
+        $current = $this->issueTokens($user);
+        $other = $this->issueTokens($user, self::SECOND_DEVICE_ID);
+        $late = null;
+        $this->app->instance(TokenIssuerContract::class, new HookedTokenIssuer(
+            $this->app->make(TokenIssuerContract::class),
+            function () use ($user, &$late): void {
+                $late = $this->issueTokens($user, self::THIRD_DEVICE_ID);
+            },
+        ));
+
+        $this->withToken($current->accessToken)
+            ->postJson(route('auth.logout_all'))
+            ->assertOk()
+            ->assertJsonPath('data.revoked_sessions', 2);
+
+        self::assertSame(
+            [$current->sessionId],
+            AuthSession::query()->whereNull(AuthSession::FIELD_REVOKED_AT)->pluck(AuthSession::FIELD_ID)->all(),
+        );
+        Event::assertDispatchedTimes(UserLoggedOut::class, 2);
+        foreach ([$other->sessionId, $late?->sessionId] as $sessionId) {
+            Event::assertDispatched(UserLoggedOut::class, static fn (UserLoggedOut $event): bool => $event->sessionId === $sessionId);
+        }
+    }
+
+    #[Test]
+    public function logout_all_accepts_include_current_as_a_json_boolean(): void
+    {
+        $user = $this->createUser();
+        $current = $this->issueTokens($user);
+        $this->issueTokens($user, self::SECOND_DEVICE_ID);
+
+        $this->withToken($current->accessToken)
+            ->postJson(route('auth.logout_all'), ['include_current' => false])
+            ->assertOk()
+            ->assertJsonPath('data.revoked_sessions', 1);
+        $this->withToken($current->accessToken)->getJson(route('auth.sessions.index'))->assertOk();
+
+        $this->withToken($current->accessToken)
+            ->postJson(route('auth.logout_all'), ['include_current' => true])
+            ->assertOk()
+            ->assertJsonPath('data.revoked_sessions', 1);
         $this->assertApiError($this->withToken($current->accessToken)->getJson(route('auth.sessions.index')), 401, 'AUTH_SESSION_REVOKED');
     }
 

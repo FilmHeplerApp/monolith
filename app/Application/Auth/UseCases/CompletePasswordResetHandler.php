@@ -34,20 +34,27 @@ final readonly class CompletePasswordResetHandler
 
 
     public function handle(
-        #[SensitiveParameter] string $resetToken,
-        #[SensitiveParameter] string $password,
+        #[SensitiveParameter]
+        string $resetToken,
+        #[SensitiveParameter]
+        string $password,
     ): void {
         $this->passwordPolicy->assertAllowed($password);
 
         $userId = $this->resetTokens->consume($resetToken) ?? throw new InvalidResetTokenException;
-        $user = $this->changePassword($userId, PasswordHash::createFromHash($this->hasher->hash($password)));
+        $passwordHash = PasswordHash::createFromHash($this->hasher->hash($password));
 
-        $this->revokeSessions->handle($userId, RevokeReason::PASSWORD_CHANGED);
+        $user = $this->transactions->run(function () use ($userId, $passwordHash): User {
+            $user = $this->changePassword($userId, $passwordHash);
+            $this->revokeSessions->handle($userId, RevokeReason::PASSWORD_CHANGED);
+            $this->transactions->afterCommit(static fn () => UserPasswordChanged::dispatch($userId));
+
+            return $user;
+        });
 
         $logins = [$user->email->getValue(), $user->nickname->getValue()];
         $this->throttle->clear(ThrottleScope::LOGIN, ...$logins);
         $this->throttle->clear(ThrottleScope::PASSWORD_RESET, ...$logins);
-        $this->transactions->afterCommit(static fn () => UserPasswordChanged::dispatch($userId));
 
         Log::info('Password reset completed.', ['user_id' => $userId]);
     }

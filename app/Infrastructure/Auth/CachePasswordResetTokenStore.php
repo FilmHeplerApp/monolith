@@ -34,8 +34,10 @@ final readonly class CachePasswordResetTokenStore implements PasswordResetTokenS
         );
     }
 
-    public function consume(#[SensitiveParameter] string $token): ?int
-    {
+    public function consume(
+        #[SensitiveParameter]
+        string $token,
+    ): ?int {
         $key = self::key($token);
         $userId = $this->cache->get($key);
 
@@ -47,8 +49,10 @@ final readonly class CachePasswordResetTokenStore implements PasswordResetTokenS
     }
 
 
-    private static function key(#[SensitiveParameter] string $token): string
-    {
+    private static function key(
+        #[SensitiveParameter]
+        string $token,
+    ): string {
         return 'auth:password_reset:'.hash('sha256', $token);
     }
 }

@@ -9,6 +9,7 @@ use App\Application\Auth\DTOs\ThrottleState;
 use App\Application\Auth\Enums\ThrottleScope;
 use App\Application\Auth\Exceptions\AttemptsLockedException;
 use App\Domain\Shared\Contracts\ClockContract;
+use DateTimeImmutable;
 use Illuminate\Support\Facades\Log;
 
 final readonly class ThrottleGuard
@@ -35,28 +36,33 @@ final readonly class ThrottleGuard
             return;
         }
 
-        throw new AttemptsLockedException(
-            scope: $scope,
-            lockedUntil: $lockedUntil,
-            retryAfterSeconds: max(1, $lockedUntil->getTimestamp() - $this->clock->now()->getTimestamp()),
-        );
+        throw $this->locked($scope, $lockedUntil);
+    }
+
+    public function registerAttempt(ThrottleScope $scope, string $login): ThrottleState
+    {
+        $attempt = $this->throttle->registerAttempt($scope, self::subject($login));
+
+        if ($attempt->rejected && $attempt->lockedUntil !== null) {
+            throw $this->locked($scope, $attempt->lockedUntil);
+        }
+
+        return $attempt;
     }
 
     public function registerFailure(
         ThrottleScope $scope,
         string        $login,
         ?string       $ip,
-    ): ThrottleState {
-        $state = $this->throttle->registerFailure($scope, self::subject($login));
+        ThrottleState $attempt,
+    ): void {
         $context = ['scope' => $scope->value, 'login_hash' => self::loginHash($login), 'ip' => $ip];
 
-        Log::notice('Authentication attempt failed.', [...$context, 'failed_attempts' => $state->failedAttempts]);
+        Log::notice('Authentication attempt failed.', [...$context, 'failed_attempts' => $attempt->attempts]);
 
-        if ($state->lockedUntil !== null) {
+        if ($attempt->lockedUntil !== null) {
             Log::warning('Authentication attempts locked.', $context);
         }
-
-        return $state;
     }
 
     public function clear(ThrottleScope $scope, string ...$logins): void
@@ -66,6 +72,15 @@ final readonly class ThrottleGuard
         }
     }
 
+
+    private function locked(ThrottleScope $scope, DateTimeImmutable $lockedUntil): AttemptsLockedException
+    {
+        return new AttemptsLockedException(
+            scope: $scope,
+            lockedUntil: $lockedUntil,
+            retryAfterSeconds: max(1, $lockedUntil->getTimestamp() - $this->clock->now()->getTimestamp()),
+        );
+    }
 
     private static function subject(string $login): string
     {

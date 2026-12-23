@@ -22,18 +22,36 @@ final readonly class RevokeUserSessionsHandler
         RevokeReason $reason,
         ?string      $exceptSessionId = null,
     ): int {
+        $attempted = $exceptSessionId === null ? [] : [$exceptSessionId => true];
         $revoked = 0;
 
-        foreach ($this->tokens->listActiveSessions($userId) as $session) {
-            if ($session->id === $exceptSessionId || !$this->tokens->revokeUserSession($userId, $session->id, $reason)) {
-                continue;
-            }
+        do {
+            $sessionIds = $this->notAttemptedSessionIds($userId, $attempted);
 
-            $sessionId = $session->id;
-            $this->transactions->afterCommit(static fn () => UserLoggedOut::dispatch($userId, $sessionId));
-            $revoked++;
+            foreach ($sessionIds as $sessionId) {
+                $attempted[$sessionId] = true;
+
+                if ($this->tokens->revokeUserSession($userId, $sessionId, $reason)) {
+                    $this->transactions->afterCommit(static fn () => UserLoggedOut::dispatch($userId, $sessionId));
+                    $revoked++;
+                }
+            }
+        } while ($sessionIds !== []);
+
+        return $revoked;
+    }
+
+
+    private function notAttemptedSessionIds(int $userId, array $attempted): array
+    {
+        $sessionIds = [];
+
+        foreach ($this->tokens->listActiveSessions($userId) as $session) {
+            if (!isset($attempted[$session->id])) {
+                $sessionIds[] = $session->id;
+            }
         }
 
-        return $revoked + $this->tokens->revokeAllSessions($userId, $reason, $exceptSessionId);
+        return $sessionIds;
     }
 }

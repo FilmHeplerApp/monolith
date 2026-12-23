@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Auth\Exceptions;
 
+use App\Application\Auth\DTOs\SessionOwner;
 use RuntimeException;
 use Throwable;
 
@@ -35,15 +36,26 @@ final class AuthTokenException extends RuntimeException
         return new self(self::SESSION_REVOKED);
     }
 
+    public static function reused(?SessionOwner $owner, ?Throwable $previous = null): self
+    {
+        return new self(self::REFRESH_TOKEN_REUSED, $previous, $owner);
+    }
+
     public function reason(): string
     {
         return $this->reason;
     }
 
+    public function revokedSession(): ?SessionOwner
+    {
+        return $this->revokedSession;
+    }
+
 
     private function __construct(
-        private readonly string $reason,
-        ?Throwable              $previous = null,
+        private readonly string        $reason,
+        ?Throwable                     $previous = null,
+        private readonly ?SessionOwner $revokedSession = null,
     ) {
         parent::__construct(sprintf('Token rejected: %s.', $reason), previous: $previous);
     }

@@ -40,6 +40,11 @@ final class ConflictingUserRepository implements UserRepository
         return $this->users->findById($id);
     }
 
+    public function findByIdForShare(int $id): ?User
+    {
+        return $this->users->findByIdForShare($id);
+    }
+
     public function findByEmail(Email $email): ?User
     {
         return $this->users->findByEmail($email);

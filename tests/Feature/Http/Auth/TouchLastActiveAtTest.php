@@ -76,6 +76,11 @@ final class TouchLastActiveAtTest extends AuthApiTestCase
                 return $this->inner->findById($id);
             }
 
+            public function findByIdForShare(int $id): ?User
+            {
+                return $this->inner->findByIdForShare($id);
+            }
+
             public function findByEmail(Email $email): ?User
             {
                 return $this->inner->findByEmail($email);

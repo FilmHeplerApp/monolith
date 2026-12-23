@@ -30,11 +30,5 @@ interface TokenIssuerContract
         RevokeReason $reason,
     ): bool;
 
-    public function revokeAllSessions(
-        int          $userId,
-        RevokeReason $reason,
-        ?string      $exceptSessionId = null,
-    ): int;
-
     public function listActiveSessions(int $userId): array;
 }

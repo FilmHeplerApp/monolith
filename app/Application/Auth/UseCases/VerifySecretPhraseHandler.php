@@ -27,17 +27,19 @@ final readonly class VerifySecretPhraseHandler
 
 
     public function handle(
-        string                       $login,
-        #[SensitiveParameter] string $secretPhrase,
-        ?string                      $ipAddress = null,
+        string  $login,
+        #[SensitiveParameter]
+        string  $secretPhrase,
+        ?string $ipAddress = null,
     ): PasswordResetToken {
         $login = trim($login);
         $this->throttle->assertNotLocked(ThrottleScope::PASSWORD_RESET, $login);
+        $attempt = $this->throttle->registerAttempt(ThrottleScope::PASSWORD_RESET, $login);
 
         $user = $this->finder->find($login);
 
         if (!$this->phraseMatches($user, $secretPhrase)) {
-            $this->throttle->registerFailure(ThrottleScope::PASSWORD_RESET, $login, $ipAddress);
+            $this->throttle->registerFailure(ThrottleScope::PASSWORD_RESET, $login, $ipAddress, $attempt);
 
             throw new InvalidSecretPhraseException;
         }
@@ -50,8 +52,11 @@ final readonly class VerifySecretPhraseHandler
     }
 
 
-    private function phraseMatches(?User $user, #[SensitiveParameter] string $secretPhrase): bool
-    {
+    private function phraseMatches(
+        ?User  $user,
+        #[SensitiveParameter]
+        string $secretPhrase,
+    ): bool {
         $normalized = $this->normalizer->normalize($secretPhrase);
 
         if ($normalized === null) {
