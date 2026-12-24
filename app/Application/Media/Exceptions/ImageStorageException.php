@@ -38,6 +38,16 @@ class ImageStorageException extends RuntimeException
         return new self(sprintf('Deleting directory has been failed with prefix: "%s"', $prefix));
     }
 
+    public static function deletingObjectFailed(string $key): self
+    {
+        return new self(sprintf('Deleting image has been failed with key: "%s"', $key));
+    }
+
+    public static function invalidKey(string $key): self
+    {
+        return new self(sprintf('Invalid key: "%s"', $key));
+    }
+
     public static function invalidPrefix(string $prefix): self
     {
         return new self(sprintf('Invalid prefix: "%s"', $prefix));

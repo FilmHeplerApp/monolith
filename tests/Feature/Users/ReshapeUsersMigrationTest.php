@@ -9,6 +9,7 @@ use App\Domain\Users\Entities\User;
 use App\Domain\Users\Exceptions\UserAlreadyExistsException;
 use App\Domain\Users\Exceptions\UserConcurrentModificationException;
 use App\Domain\Users\Policies\BirthdayPolicy;
+use App\Domain\Users\Policies\NicknamePolicy;
 use App\Domain\Users\ValueObjects\User\Email;
 use App\Domain\Users\ValueObjects\User\Nickname;
 use App\Domain\Users\ValueObjects\User\PasswordHash;
@@ -117,7 +118,7 @@ final class ReshapeUsersMigrationTest extends TestCase
         self::assertSame($saved->id, $repository->findByNickname(Nickname::createFromString('Anton'))?->id);
 
         $embedding = Embedding::createFromArray(array_fill(0, Embedding::DIMENSION, 0.5));
-        $updated = $repository->save($saved->updateEmbedding($embedding)->changeNickname(Nickname::createFromString('mira')));
+        $updated = $repository->save($saved->updateEmbedding($embedding)->changeNickname(Nickname::createFromString('miranda'), new NicknamePolicy));
 
         self::assertSame(2, $updated->version);
         self::assertSame($embedding?->getVector(), $updated->embedding?->getVector());

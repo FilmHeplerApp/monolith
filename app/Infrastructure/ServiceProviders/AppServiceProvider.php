@@ -7,7 +7,9 @@ use App\Application\Catalog\Contracts\TitleRepositoryContract;
 use App\Application\Import\Contracts\ProviderClientFactoryContract;
 use App\Application\Media\Contracts\ImageCompressorContract;
 use App\Application\Media\Contracts\ImageDownloaderContract;
+use App\Application\Media\Contracts\ImageInspectorContract;
 use App\Application\Media\Contracts\ImageStorageContract;
+use App\Application\Media\Contracts\ImageUrlGeneratorContract;
 use App\Application\Media\Contracts\TitleImageIngestionOutboxContract;
 use App\Application\Media\Contracts\TitleImageIngestionQueueContract;
 use App\Application\Media\DTOs\TitleImageIngestionRelaySettings;
@@ -24,7 +26,9 @@ use App\Infrastructure\Media\Config\ImageConfig;
 use App\Infrastructure\Media\Download\HttpImageDownloader;
 use App\Infrastructure\Media\Download\IpAddressClassifier;
 use App\Infrastructure\Media\Download\PublicHostResolver;
+use App\Infrastructure\Media\Inspection\HeaderImageInspector;
 use App\Infrastructure\Media\Queue\LaravelTitleImageIngestionQueue;
+use App\Infrastructure\Media\Storage\DiskImageUrlGenerator;
 use App\Infrastructure\Media\Storage\S3ImageStorage;
 use App\Infrastructure\Persistence\DatabaseTransactionRunner;
 use App\Infrastructure\Persistence\Eloquent\Bulk\Catalog\CatalogBulkWriter;
@@ -110,8 +114,16 @@ class AppServiceProvider extends ServiceProvider
             ),
         );
         $this->app->bind(
+            ImageInspectorContract::class,
+            HeaderImageInspector::class,
+        );
+        $this->app->bind(
             ImageStorageContract::class,
             S3ImageStorage::class,
+        );
+        $this->app->bind(
+            ImageUrlGeneratorContract::class,
+            DiskImageUrlGenerator::class,
         );
         $this->app->singleton(
             ClockContract::class,

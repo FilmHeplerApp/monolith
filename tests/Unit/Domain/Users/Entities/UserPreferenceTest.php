@@ -100,6 +100,39 @@ final class UserPreferenceTest extends TestCase
         $this->create(Timezone::DEFAULT)->changeTimezone(Timezone::createFromString('US/Eastern'), new TimezonePolicy);
     }
 
+    #[Test]
+    public function create_default_uses_the_product_defaults(): void
+    {
+        $preference = UserPreference::createDefault(7, new TimezonePolicy);
+
+        self::assertNull($preference->id);
+        self::assertSame(7, $preference->userId);
+        self::assertSame(Timezone::DEFAULT, $preference->timezone->getValue());
+        self::assertSame(Theme::SYSTEM, $preference->theme);
+        self::assertSame(Language::RU, $preference->language);
+        self::assertSame(InterfaceType::SWIPE, $preference->interfaceType);
+    }
+
+    #[Test]
+    public function enum_changes_return_copies_and_keep_the_original(): void
+    {
+        $preference = $this->create(Timezone::DEFAULT);
+        $original = get_object_vars($preference);
+
+        $changes = [
+            'theme' => [$preference->changeTheme(Theme::LIGHT), Theme::LIGHT],
+            'language' => [$preference->changeLanguage(Language::RU), Language::RU],
+            'interfaceType' => [$preference->changeInterfaceType(InterfaceType::SWIPE), InterfaceType::SWIPE],
+        ];
+
+        foreach ($changes as $property => [$changed, $value]) {
+            self::assertNotSame($preference, $changed);
+            self::assertSame([...$original, $property => $value], get_object_vars($changed));
+        }
+
+        self::assertSame($original, get_object_vars($preference));
+    }
+
 
     private function create(string $timezone): UserPreference
     {

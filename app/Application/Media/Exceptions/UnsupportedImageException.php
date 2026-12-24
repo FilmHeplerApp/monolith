@@ -23,6 +23,11 @@ class UnsupportedImageException extends RuntimeException
         return new self(sprintf('The image at this address "%s" has unsupported MIME type: "%s".', $url, $realMimeType));
     }
 
+    public static function unreadableDimensions(): self
+    {
+        return new self('The image dimensions could not be read.');
+    }
+
     public static function imageNotFound(string $url): self
     {
         return new self(sprintf('The image at this address "%s" has not been found', $url));

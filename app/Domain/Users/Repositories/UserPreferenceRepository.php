@@ -14,5 +14,9 @@ interface UserPreferenceRepository
      */
     public function save(UserPreference $preference): UserPreference;
 
+    public function createIfMissing(UserPreference $preference): void;
+
     public function findByUserId(int $userId): ?UserPreference;
+
+    public function findByUserIdForUpdate(int $userId): ?UserPreference;
 }

@@ -32,10 +32,41 @@ final class EloquentUserPreferenceRepository implements UserPreferenceRepository
         return $this->toDomain($model);
     }
 
+    public function createIfMissing(UserPreference $preference): void
+    {
+        $this->assertUserExists($preference->userId);
+
+        $now = UserPreferenceModel::query()->getModel()->freshTimestamp();
+
+        UserPreferenceModel::query()->insertOrIgnore([
+            UserPreferenceModel::FIELD_USER_ID => $preference->userId,
+            UserPreferenceModel::FIELD_TIMEZONE => $preference->timezone->getValue(),
+            UserPreferenceModel::FIELD_THEME => $preference->theme->value,
+            UserPreferenceModel::FIELD_LANGUAGE => $preference->language->value,
+            UserPreferenceModel::FIELD_INTERFACE_TYPE => $preference->interfaceType->value,
+            UserPreferenceModel::FIELD_CREATED_AT => $now,
+            UserPreferenceModel::FIELD_UPDATED_AT => $now,
+        ]);
+    }
+
     public function findByUserId(int $userId): ?UserPreference
     {
         $model = UserPreferenceModel::query()
             ->where(UserPreferenceModel::FIELD_USER_ID, $userId)
+            ->first();
+
+        if ($model === null) {
+            return null;
+        }
+
+        return $this->toDomain($model);
+    }
+
+    public function findByUserIdForUpdate(int $userId): ?UserPreference
+    {
+        $model = UserPreferenceModel::query()
+            ->where(UserPreferenceModel::FIELD_USER_ID, $userId)
+            ->lockForUpdate()
             ->first();
 
         if ($model === null) {

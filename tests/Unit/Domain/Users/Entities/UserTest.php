@@ -10,6 +10,7 @@ use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\Enums\User\UserStatus;
 use App\Domain\Users\Exceptions\InvalidUserValueException;
 use App\Domain\Users\Policies\BirthdayPolicy;
+use App\Domain\Users\Policies\NicknamePolicy;
 use App\Domain\Users\ValueObjects\User\Birthday;
 use App\Domain\Users\ValueObjects\User\Email;
 use App\Domain\Users\ValueObjects\User\Nickname;
@@ -119,11 +120,33 @@ final class UserTest extends TestCase
     {
         $user = $this->restore();
 
-        $changed = $user->changeNickname(Nickname::createFromString('mira'));
+        $changed = $user->changeNickname(Nickname::createFromString('miranda'), new NicknamePolicy);
 
-        self::assertSame('mira', $changed->nickname->getValue());
+        self::assertSame('miranda', $changed->nickname->getValue());
         self::assertSame('anton', $user->nickname->getValue());
         $this->assertOnlyChanged($user, $changed, 'nickname');
+    }
+
+    #[Test]
+    public function change_nickname_applies_the_nickname_policy(): void
+    {
+        $this->expectException(InvalidUserValueException::class);
+
+        $this->restore()->changeNickname(Nickname::createFromString('a@bcd'), new NicknamePolicy);
+    }
+
+    #[Test]
+    public function change_email_returns_a_copy_with_only_the_email_changed(): void
+    {
+        $user = $this->restore();
+
+        $changed = $user->changeEmail(Email::createFromString('new@example.com'));
+
+        self::assertSame('new@example.com', $changed->email->getValue());
+        self::assertSame('anton@example.com', $user->email->getValue());
+        self::assertSame(42, $changed->id);
+        self::assertSame(3, $changed->version);
+        $this->assertOnlyChanged($user, $changed, 'email');
     }
 
     #[Test]

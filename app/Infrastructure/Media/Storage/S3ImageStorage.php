@@ -35,6 +35,17 @@ class S3ImageStorage implements ImageStorageContract
         return new StoredImage($key);
     }
 
+    public function delete(string $key): void
+    {
+        if (trim($key, ' /') === '') {
+            throw ImageStorageException::invalidKey($key);
+        }
+
+        if (!Storage::disk(ImageConfig::disk())->delete($key)) {
+            throw ImageStorageException::deletingObjectFailed($key);
+        }
+    }
+
     public function deleteByPrefix(string $prefix): void
     {
         $validString = trim(trim($prefix), '/');

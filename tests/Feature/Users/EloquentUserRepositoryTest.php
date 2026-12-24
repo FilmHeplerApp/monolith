@@ -17,6 +17,7 @@ use App\Domain\Users\Exceptions\UserAlreadyExistsException;
 use App\Domain\Users\Exceptions\UserConcurrentModificationException;
 use App\Domain\Users\Exceptions\UserNotFoundException;
 use App\Domain\Users\Policies\BirthdayPolicy;
+use App\Domain\Users\Policies\NicknamePolicy;
 use App\Domain\Users\Policies\TimezonePolicy;
 use App\Domain\Users\Repositories\UserPreferenceRepository;
 use App\Domain\Users\Repositories\UserRepository;
@@ -161,7 +162,7 @@ final class EloquentUserRepositoryTest extends TestCase
         $this->expectException(UserAlreadyExistsException::class);
         $this->expectExceptionMessage('Nickname is already taken.');
 
-        $this->users->save($other->changeNickname(Nickname::createFromString(self::NICKNAME)));
+        $this->users->save($other->changeNickname(Nickname::createFromString(self::NICKNAME), new NicknamePolicy));
     }
 
     #[Test]
@@ -205,13 +206,13 @@ final class EloquentUserRepositoryTest extends TestCase
     {
         $saved = $this->users->save($this->registerUser());
 
-        $updated = $this->users->save($saved->changeNickname(Nickname::createFromString('mira')));
+        $updated = $this->users->save($saved->changeNickname(Nickname::createFromString('miranda'), new NicknamePolicy));
 
         self::assertSame(1, $saved->version);
         self::assertSame($saved->id, $updated->id);
         self::assertSame(2, $updated->version);
-        self::assertSame('mira', $updated->nickname->getValue());
-        self::assertSame('mira', $this->users->findById((int) $saved->id)?->nickname->getValue());
+        self::assertSame('miranda', $updated->nickname->getValue());
+        self::assertSame('miranda', $this->users->findById((int) $saved->id)?->nickname->getValue());
     }
 
     #[Test]
@@ -226,7 +227,7 @@ final class EloquentUserRepositoryTest extends TestCase
         $this->users->save($loadedByB->changeAvatar(self::AVATAR_KEY));
 
         try {
-            $this->users->save($loadedByA->changeNickname(Nickname::createFromString('mira')));
+            $this->users->save($loadedByA->changeNickname(Nickname::createFromString('miranda'), new NicknamePolicy));
             self::fail('A stale update must be rejected.');
         } catch (UserConcurrentModificationException $exception) {
             self::assertSame(
@@ -257,7 +258,7 @@ final class EloquentUserRepositoryTest extends TestCase
 
         $this->expectException(UserNotFoundException::class);
 
-        $this->users->save($saved->changeNickname(Nickname::createFromString('mira')));
+        $this->users->save($saved->changeNickname(Nickname::createFromString('miranda'), new NicknamePolicy));
     }
 
     #[Test]
@@ -332,9 +333,9 @@ final class EloquentUserRepositoryTest extends TestCase
         $registered = $this->users->save($this->registerUser());
 
         $this->users->touchLastActiveAt((int) $registered->id, $lastActiveAt);
-        $updated = $this->users->save($registered->changeNickname(Nickname::createFromString('mira')));
+        $updated = $this->users->save($registered->changeNickname(Nickname::createFromString('miranda'), new NicknamePolicy));
 
-        self::assertSame('mira', $updated->nickname->getValue());
+        self::assertSame('miranda', $updated->nickname->getValue());
         self::assertSame(
             $lastActiveAt->format('Y-m-d H:i:s'),
             $updated->lastActiveAt?->format('Y-m-d H:i:s'),
