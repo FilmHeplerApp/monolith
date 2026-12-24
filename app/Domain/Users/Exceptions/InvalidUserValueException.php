@@ -11,6 +11,7 @@ final class InvalidUserValueException extends InvalidArgumentException
     public const string FIELD_PASSWORD = 'password';
     public const string FIELD_NICKNAME = 'nickname';
     public const string FIELD_BIRTHDAY = 'birthday';
+    public const string FIELD_TIMEZONE = 'timezone';
 
 
     public static function blankEmail(): self
@@ -60,12 +61,12 @@ final class InvalidUserValueException extends InvalidArgumentException
 
     public static function birthdayInFuture(): self
     {
-        return new self('Birthday must not be in the future.');
+        return new self('Birthday must not be in the future.', self::FIELD_BIRTHDAY);
     }
 
     public static function birthdayTooEarly(int $minYear): self
     {
-        return new self(sprintf('Birthday must not be earlier than %d.', $minYear));
+        return new self(sprintf('Birthday must not be earlier than %d.', $minYear), self::FIELD_BIRTHDAY);
     }
 
     public static function invalidTimezone(string $value): self
@@ -75,7 +76,7 @@ final class InvalidUserValueException extends InvalidArgumentException
 
     public static function outdatedTimezone(string $value): self
     {
-        return new self(sprintf('Timezone "%s" is not a current IANA identifier.', $value));
+        return new self(sprintf('Timezone "%s" is not a current IANA identifier.', $value), self::FIELD_TIMEZONE);
     }
 
     public static function nonExistentUser(): self
@@ -101,6 +102,11 @@ final class InvalidUserValueException extends InvalidArgumentException
     public static function passwordInvalidCharacter(): self
     {
         return new self('Password must not contain control characters or leading and trailing whitespace.', self::FIELD_PASSWORD);
+    }
+
+    public static function passwordUnchanged(): self
+    {
+        return new self('New password must differ from the current one.', self::FIELD_PASSWORD);
     }
 
     public static function nicknameTooShort(int $minLength): self

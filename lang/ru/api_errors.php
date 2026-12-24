@@ -27,4 +27,9 @@ return [
     'auth_invalid_secret_phrase' => 'Неверный логин или секретная фраза.',
     'auth_password_reset_locked' => 'Сброс пароля временно заблокирован. Повторите через :retry_after_seconds с.',
     'auth_invalid_reset_token' => 'Ссылка для сброса пароля недействительна или устарела.',
+    'profile_nickname_taken' => 'Этот ник уже занят.',
+    'profile_email_taken' => 'Этот email уже занят.',
+    'profile_invalid_password' => 'Неверный текущий пароль.',
+    'profile_avatar_invalid_dimensions' => 'Недопустимый размер изображения: стороны от :min_side до :max_side пикселей, не больше :max_megapixels Мп.',
+    'profile_avatar_unprocessable' => 'Не удалось обработать изображение.',
 ];

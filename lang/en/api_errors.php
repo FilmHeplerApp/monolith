@@ -27,4 +27,9 @@ return [
     'auth_invalid_secret_phrase' => 'Invalid login or secret phrase.',
     'auth_password_reset_locked' => 'Password reset is temporarily locked. Try again in :retry_after_seconds s.',
     'auth_invalid_reset_token' => 'The password reset token is invalid or expired.',
+    'profile_nickname_taken' => 'This nickname is already taken.',
+    'profile_email_taken' => 'This email is already taken.',
+    'profile_invalid_password' => 'The current password is incorrect.',
+    'profile_avatar_invalid_dimensions' => 'Invalid image size: each side must be :min_side to :max_side pixels, :max_megapixels MP at most.',
+    'profile_avatar_unprocessable' => 'The image could not be processed.',
 ];

@@ -28,7 +28,7 @@ final class S3ImageStorageTest extends TestCase
     public function it_stores_bytes_under_the_given_key(): void
     {
         Storage::fake(ImageConfig::disk());
-        $key = self::POSTER_PREFIX . '/full.webp';
+        $key = self::POSTER_PREFIX.'/full.webp';
         $bytes = 'webp-bytes';
 
         $stored = $this->storage->put($bytes, $key, 'image/webp');
@@ -41,7 +41,7 @@ final class S3ImageStorageTest extends TestCase
     #[Test]
     public function it_writes_content_type_cache_control_and_public_visibility(): void
     {
-        $key = self::POSTER_PREFIX . '/full.webp';
+        $key = self::POSTER_PREFIX.'/full.webp';
         $bytes = 'webp-bytes';
         $disk = $this->mockDisk();
         $disk->shouldReceive('put')
@@ -61,7 +61,7 @@ final class S3ImageStorageTest extends TestCase
     #[Test]
     public function it_throws_when_the_disk_cannot_store_the_object(): void
     {
-        $key = self::POSTER_PREFIX . '/full.webp';
+        $key = self::POSTER_PREFIX.'/full.webp';
         $disk = $this->mockDisk();
         $disk->shouldReceive('put')->once()->andReturn(false);
 
@@ -69,7 +69,7 @@ final class S3ImageStorageTest extends TestCase
             $this->storage->put('webp-bytes', $key, 'image/webp');
             self::fail('A refused write must be a retryable storage failure.');
         } catch (ImageStorageException $exception) {
-            self::assertSame('Storing image has been failed with key: "' . $key . '"', $exception->getMessage());
+            self::assertSame('Storing image has been failed with key: "'.$key.'"', $exception->getMessage());
             self::assertSame(45, $exception->retryAfterSeconds);
         }
     }
@@ -78,33 +78,30 @@ final class S3ImageStorageTest extends TestCase
     public function it_deletes_both_objects_under_a_prefix_and_leaves_the_neighbor(): void
     {
         Storage::fake(ImageConfig::disk());
-        $this->storage->put('full', self::POSTER_PREFIX . '/full.webp', 'image/webp');
-        $this->storage->put('thumb', self::POSTER_PREFIX . '/thumb.webp', 'image/webp');
-        $this->storage->put('other', self::NEIGHBOR_PREFIX . '/full.webp', 'image/webp');
+        $this->storage->put('full', self::POSTER_PREFIX.'/full.webp', 'image/webp');
+        $this->storage->put('thumb', self::POSTER_PREFIX.'/thumb.webp', 'image/webp');
+        $this->storage->put('other', self::NEIGHBOR_PREFIX.'/full.webp', 'image/webp');
 
         $this->storage->deleteByPrefix(self::POSTER_PREFIX);
 
         $disk = Storage::disk(ImageConfig::disk());
-        $disk->assertMissing(self::POSTER_PREFIX . '/full.webp');
-        $disk->assertMissing(self::POSTER_PREFIX . '/thumb.webp');
-        $disk->assertExists(self::NEIGHBOR_PREFIX . '/full.webp');
-        self::assertSame('other', $disk->get(self::NEIGHBOR_PREFIX . '/full.webp'));
+        $disk->assertMissing(self::POSTER_PREFIX.'/full.webp');
+        $disk->assertMissing(self::POSTER_PREFIX.'/thumb.webp');
+        $disk->assertExists(self::NEIGHBOR_PREFIX.'/full.webp');
+        self::assertSame('other', $disk->get(self::NEIGHBOR_PREFIX.'/full.webp'));
     }
 
     #[Test]
     public function it_accepts_a_prefix_whose_objects_are_already_gone(): void
     {
         Storage::fake(ImageConfig::disk());
-        $this->storage->put('other', self::NEIGHBOR_PREFIX . '/full.webp', 'image/webp');
+        $this->storage->put('other', self::NEIGHBOR_PREFIX.'/full.webp', 'image/webp');
 
         $this->storage->deleteByPrefix(self::POSTER_PREFIX);
 
-        Storage::disk(ImageConfig::disk())->assertExists(self::NEIGHBOR_PREFIX . '/full.webp');
+        Storage::disk(ImageConfig::disk())->assertExists(self::NEIGHBOR_PREFIX.'/full.webp');
     }
 
-    /**
-     * @return array<string, array{string}>
-     */
     public static function invalidPrefixes(): array
     {
         return [
@@ -120,7 +117,7 @@ final class S3ImageStorageTest extends TestCase
     public function it_rejects_an_empty_prefix_without_deleting(string $prefix): void
     {
         Storage::fake(ImageConfig::disk());
-        $key = self::POSTER_PREFIX . '/full.webp';
+        $key = self::POSTER_PREFIX.'/full.webp';
         $this->storage->put('full', $key, 'image/webp');
 
         try {
@@ -145,11 +142,45 @@ final class S3ImageStorageTest extends TestCase
             self::fail('A refused delete must stay a storage failure without a retry delay.');
         } catch (ImageStorageException $exception) {
             self::assertSame(
-                'Deleting directory has been failed with prefix: "' . self::POSTER_PREFIX . '"',
+                'Deleting directory has been failed with prefix: "'.self::POSTER_PREFIX.'"',
                 $exception->getMessage(),
             );
             self::assertNull($exception->retryAfterSeconds);
         }
+    }
+
+    #[Test]
+    public function it_deletes_only_the_given_object(): void
+    {
+        Storage::fake(ImageConfig::disk());
+        $this->storage->put('full', self::POSTER_PREFIX.'/full.webp', 'image/webp');
+        $this->storage->put('thumb', self::POSTER_PREFIX.'/thumb.webp', 'image/webp');
+
+        $this->storage->delete(self::POSTER_PREFIX.'/full.webp');
+
+        Storage::disk(ImageConfig::disk())->assertMissing(self::POSTER_PREFIX.'/full.webp');
+        Storage::disk(ImageConfig::disk())->assertExists(self::POSTER_PREFIX.'/thumb.webp');
+    }
+
+    #[Test]
+    #[DataProvider('invalidPrefixes')]
+    public function it_rejects_an_empty_key(string $key): void
+    {
+        $this->expectException(ImageStorageException::class);
+
+        $this->storage->delete($key);
+    }
+
+    #[Test]
+    public function it_throws_when_the_disk_cannot_delete_the_object(): void
+    {
+        $key = self::POSTER_PREFIX.'/full.webp';
+        $this->mockDisk()->shouldReceive('delete')->once()->with($key)->andReturn(false);
+
+        $this->expectException(ImageStorageException::class);
+        $this->expectExceptionMessage($key);
+
+        $this->storage->delete($key);
     }
 
     #[Test]

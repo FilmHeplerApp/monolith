@@ -33,6 +33,18 @@ final readonly class UserPreference
         );
     }
 
+    public static function createDefault(int $userId, TimezonePolicy $timezonePolicy): self
+    {
+        return self::create(
+            userId: $userId,
+            timezone: Timezone::createFromString(Timezone::DEFAULT),
+            theme: Theme::SYSTEM,
+            language: Language::RU,
+            interfaceType: InterfaceType::SWIPE,
+            timezonePolicy: $timezonePolicy,
+        );
+    }
+
     public static function reconstitute(
         int                $id,
         int                $userId,
@@ -60,6 +72,21 @@ final readonly class UserPreference
         $timezonePolicy->assertAllowed($timezone);
 
         return new self(...[...get_object_vars($this), 'timezone' => $timezone]);
+    }
+
+    public function changeTheme(Theme $theme): self
+    {
+        return new self(...[...get_object_vars($this), 'theme' => $theme]);
+    }
+
+    public function changeLanguage(Language $language): self
+    {
+        return new self(...[...get_object_vars($this), 'language' => $language]);
+    }
+
+    public function changeInterfaceType(InterfaceType $interfaceType): self
+    {
+        return new self(...[...get_object_vars($this), 'interfaceType' => $interfaceType]);
     }
 
 

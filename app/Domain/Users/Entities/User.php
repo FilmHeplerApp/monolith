@@ -8,6 +8,7 @@ use App\Domain\Shared\ValueObjects\Embedding;
 use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\Enums\User\UserStatus;
 use App\Domain\Users\Policies\BirthdayPolicy;
+use App\Domain\Users\Policies\NicknamePolicy;
 use App\Domain\Users\ValueObjects\User\Birthday;
 use App\Domain\Users\ValueObjects\User\Email;
 use App\Domain\Users\ValueObjects\User\Nickname;
@@ -90,9 +91,16 @@ final readonly class User
         );
     }
 
-    public function changeNickname(Nickname $nickname): self
+    public function changeNickname(Nickname $nickname, NicknamePolicy $nicknamePolicy): self
     {
+        $nicknamePolicy->assertAllowed($nickname);
+
         return new self(...[...get_object_vars($this), 'nickname' => $nickname]);
+    }
+
+    public function changeEmail(Email $email): self
+    {
+        return new self(...[...get_object_vars($this), 'email' => $email]);
     }
 
     public function changeAvatar(?string $avatarKey): self

@@ -167,6 +167,11 @@ final class FakeImageStorage implements ImageStorageContract
         return new StoredImage($key);
     }
 
+    public function delete(string $key): void
+    {
+        unset($this->objects[$key]);
+    }
+
     public function deleteByPrefix(string $prefix): void
     {
         foreach (array_keys($this->objects) as $key) {
