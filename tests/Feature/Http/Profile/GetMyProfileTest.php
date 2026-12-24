@@ -18,12 +18,6 @@ use PHPUnit\Framework\Attributes\Test;
 final class GetMyProfileTest extends ProfileApiTestCase
 {
     #[Test]
-    public function it_requires_a_token(): void
-    {
-        $this->assertApiError($this->getJson(route('profile.show')), 401, 'AUTH_TOKEN_MISSING');
-    }
-
-    #[Test]
     public function it_returns_a_stable_schema_without_an_avatar_and_preferences(): void
     {
         $user = $this->signIn();

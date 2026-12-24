@@ -7,7 +7,7 @@ namespace App\Domain\Users\Policies;
 use App\Domain\Shared\Contracts\ClockContract;
 use App\Domain\Users\Exceptions\InvalidUserValueException;
 use App\Domain\Users\ValueObjects\User\Birthday;
-use DateTimeZone;
+use App\Domain\Users\ValueObjects\UserPreference\Timezone;
 
 final readonly class MinimumAgePolicy
 {
@@ -19,9 +19,7 @@ final readonly class MinimumAgePolicy
 
     public function ageOn(Birthday $birthday): int
     {
-        $today = $this->clock->now()->setTimezone(new DateTimeZone('UTC'));
-
-        return $birthday->getValue()->diff($today->setTime(0, 0))->y;
+        return $birthday->ageAt($this->clock->now(), Timezone::createFromString('UTC'));
     }
 
     public function assertAllowed(Birthday $birthday): void

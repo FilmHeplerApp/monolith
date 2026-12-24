@@ -15,6 +15,14 @@ use PHPUnit\Framework\Attributes\Test;
 
 final class MyPreferencesTest extends ProfileApiTestCase
 {
+    public static function changedPreferences(): iterable
+    {
+        yield 'theme' => [['theme' => 'light']];
+        yield 'language' => [['language' => 'ru']];
+        yield 'interface type' => [['interface_type' => 'swipe']];
+        yield 'all fields' => [['timezone' => 'Europe/Kyiv', 'theme' => 'light', 'language' => 'ru', 'interface_type' => 'swipe']];
+    }
+
     public static function invalidBodies(): iterable
     {
         yield 'empty body' => [[], ['timezone', 'theme', 'language', 'interface_type']];
@@ -116,6 +124,22 @@ final class MyPreferencesTest extends ProfileApiTestCase
         Event::assertDispatched(
             UserPreferencesChanged::class,
             static fn (UserPreferencesChanged $event): bool => $event->userId === $user->id && $event->changedFields === ['timezone'],
+        );
+    }
+
+    #[Test]
+    #[DataProvider('changedPreferences')]
+    public function the_event_names_every_changed_field(array $changes): void
+    {
+        Event::fake([UserPreferencesChanged::class]);
+        $this->storePreferences($this->signIn());
+
+        $this->patchJson(route('profile.preferences.update'), $changes)->assertOk();
+
+        Event::assertDispatchedTimes(UserPreferencesChanged::class, 1);
+        Event::assertDispatched(
+            UserPreferencesChanged::class,
+            static fn (UserPreferencesChanged $event): bool => $event->changedFields === array_keys($changes),
         );
     }
 

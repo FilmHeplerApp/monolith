@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Profile;
 
+use App\Application\Auth\Contracts\PasswordResetTokenStoreContract;
 use App\Application\Auth\Events\UserPasswordChanged;
+use App\Application\Auth\UseCases\CompletePasswordResetHandler;
+use App\Application\Users\Contracts\CredentialHasherContract;
 use App\Infrastructure\Persistence\Eloquent\Models\Auth\AuthSession;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\Auth\SpyCredentialHasher;
 
 final class ChangeMyPasswordTest extends ProfileApiTestCase
 {
@@ -47,6 +51,23 @@ final class ChangeMyPasswordTest extends ProfileApiTestCase
     }
 
     #[Test]
+    public function five_wrong_passwords_lock_further_attempts(): void
+    {
+        $this->signIn();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertApiError(
+                $this->putJson(route('profile.password.update'), $this->payload(current: 'wrong')),
+                403,
+                'PROFILE_INVALID_PASSWORD',
+            );
+        }
+
+        $this->assertApiError($this->putJson(route('profile.password.update'), $this->payload()), 423, 'AUTH_LOGIN_LOCKED')
+            ->assertHeader('Retry-After', '3600');
+    }
+
+    #[Test]
     public function it_rejects_an_unchanged_too_short_or_unconfirmed_password(): void
     {
         $this->signIn();
@@ -60,6 +81,23 @@ final class ChangeMyPasswordTest extends ProfileApiTestCase
             $this->assertApiError($this->putJson(route('profile.password.update'), $body), 422, 'VALIDATION_FAILED')
                 ->assertJsonStructure(['error' => ['details' => ['fields' => ['password']]]]);
         }
+    }
+
+    #[Test]
+    public function a_password_reset_during_the_check_is_not_overwritten(): void
+    {
+        $user = $this->signIn();
+        $hasher = new SpyCredentialHasher;
+        $hasher->beforeVerify = function () use ($user): void {
+            $token = $this->app->make(PasswordResetTokenStoreContract::class)->issue((int) $user->id)->token;
+            $this->app->make(CompletePasswordResetHandler::class)->handle($token, 'Reset-password1');
+        };
+        $this->app->instance(CredentialHasherContract::class, $hasher);
+
+        $this->assertApiError($this->putJson(route('profile.password.update'), $this->payload()), 403, 'PROFILE_INVALID_PASSWORD');
+
+        $this->postJson(route('auth.login'), $this->login(self::NEW_PASSWORD))->assertUnauthorized();
+        $this->postJson(route('auth.login'), $this->login('Reset-password1'))->assertOk();
     }
 
 

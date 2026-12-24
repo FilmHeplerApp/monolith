@@ -10,23 +10,22 @@ use App\Application\Media\Enums\ImageVariant;
 use App\Application\Media\Exceptions\ImageProcessingException;
 use App\Application\Media\Exceptions\UnsupportedImageException;
 use App\Application\Media\UseCases\StoreRemoteImageHandler;
-use App\Application\Profile\DTOs\AvatarLimits;
 use App\Application\Profile\DTOs\ProfileView;
 use App\Application\Profile\DTOs\UserUpdate;
 use App\Application\Profile\Events\UserProfileChanged;
-use App\Application\Profile\Exceptions\InvalidAvatarDimensionsException;
 use App\Application\Profile\Exceptions\UnprocessableAvatarException;
 use App\Application\Profile\Services\AvatarRemover;
 use App\Application\Profile\Services\ProfileUserUpdater;
 use App\Application\Shared\Contracts\TransactionRunnerContract;
 use App\Domain\Users\Entities\User;
+use App\Domain\Users\Policies\AvatarDimensionsPolicy;
 use Illuminate\Support\Str;
 use Throwable;
 
 final readonly class UploadMyAvatarHandler
 {
     public function __construct(
-        private AvatarLimits              $limits,
+        private AvatarDimensionsPolicy    $dimensionsPolicy,
         private ImageInspectorContract    $inspector,
         private StoreRemoteImageHandler   $images,
         private ProfileUserUpdater        $updater,
@@ -37,7 +36,8 @@ final readonly class UploadMyAvatarHandler
 
     public function handle(int $userId, string $contents): ProfileView
     {
-        $this->assertAllowed($this->dimensions($contents));
+        $dimensions = $this->dimensions($contents);
+        $this->dimensionsPolicy->assertAllowed($dimensions->width, $dimensions->height);
 
         $avatarKey = $this->store($contents);
         $previousKey = $this->attach($userId, $avatarKey)->before->avatarKey;
@@ -58,13 +58,6 @@ final readonly class UploadMyAvatarHandler
             return $this->inspector->dimensions($contents);
         } catch (UnsupportedImageException $exception) {
             throw new UnprocessableAvatarException($exception);
-        }
-    }
-
-    private function assertAllowed(ImageDimensions $dimensions): void
-    {
-        if (!$this->limits->allows($dimensions->width, $dimensions->height)) {
-            throw new InvalidAvatarDimensionsException($dimensions->width, $dimensions->height, $this->limits);
         }
     }
 

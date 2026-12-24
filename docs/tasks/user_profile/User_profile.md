@@ -172,7 +172,7 @@ FormRequest проверяет только формат.
 
 - файл обязателен; размер ≤ `config('profile.avatar_max_bytes')` (5 МБ) — иначе `413 PAYLOAD_TOO_LARGE`;
 - MIME по содержимому (`finfo`): `image/jpeg`, `image/png`, `image/webp`; иначе `422`;
-- размеры исходника ≥ 128×128 и ≤ 8000×8000 пикселей; иначе `422 PROFILE_AVATAR_INVALID_DIMENSIONS`.
+- размеры исходника ≥ 128×128 и ≤ 8000×8000 пикселей (`AvatarDimensionsPolicy`); иначе `422 PROFILE_AVATAR_INVALID_DIMENSIONS`.
 
 Обработка **синхронно в запросе** (одна картинка 256×256, это быстро; очередь усложнила бы UX):
 
@@ -300,6 +300,7 @@ app/Application/Profile/
 ├─ UseCases/GetMyStatisticsHandler.php                 этап 2
 ├─ Events/UserProfileChanged.php, UserPreferencesChanged.php
 └─ Listeners/InvalidateProfileCache.php
+app/Domain/Users/Policies/AvatarDimensionsPolicy.php
 app/Infrastructure/Profile/RedisProfileCache.php
 app/Interfaces/Http/Controllers/Profile/*Controller.php
 app/Interfaces/Http/Requests/Profile/*Request.php

@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Interfaces\Http\Errors\Mappings;
 
 use App\Application\Media\Exceptions\ImageStorageException;
-use App\Application\Profile\Exceptions\InvalidAvatarDimensionsException;
 use App\Application\Profile\Exceptions\InvalidCurrentPasswordException;
 use App\Application\Profile\Exceptions\ProfileValueTakenException;
 use App\Application\Profile\Exceptions\UnprocessableAvatarException;
+use App\Domain\Users\Exceptions\InvalidAvatarDimensionsException;
 use App\Interfaces\Http\Errors\ApiError;
 use App\Interfaces\Http\Errors\ApiExceptionMapping;
 use App\Interfaces\Http\Errors\Codes\CommonErrorCode;
@@ -43,9 +43,9 @@ final readonly class ProfileExceptionMapping implements ApiExceptionMapping
                 details: [
                     'width' => $exception->width,
                     'height' => $exception->height,
-                    'min_side' => $exception->limits->minSide,
-                    'max_side' => $exception->limits->maxSide,
-                    'max_megapixels' => intdiv($exception->limits->maxPixels, self::PIXELS_IN_MEGAPIXEL),
+                    'min_side' => $exception->minSide,
+                    'max_side' => $exception->maxSide,
+                    'max_megapixels' => intdiv($exception->maxPixels, self::PIXELS_IN_MEGAPIXEL),
                 ],
             ),
             $exception instanceof UnprocessableAvatarException => new ApiError(422, ProfileErrorCode::AvatarUnprocessable),

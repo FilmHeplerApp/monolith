@@ -21,6 +21,18 @@ final class MyAvatarTest extends ProfileApiTestCase
     private array $files = [];
 
 
+    public static function otherFormats(): iterable
+    {
+        yield 'png' => ['png', IMAGETYPE_PNG];
+        yield 'webp' => ['webp', IMAGETYPE_WEBP];
+    }
+
+    public static function uploadLimitErrors(): iterable
+    {
+        yield 'upload_max_filesize' => [UPLOAD_ERR_INI_SIZE];
+        yield 'MAX_FILE_SIZE of the form' => [UPLOAD_ERR_FORM_SIZE];
+    }
+
     public static function forbiddenDimensions(): iterable
     {
         yield 'both sides are too small' => [100, 100];
@@ -43,6 +55,20 @@ final class MyAvatarTest extends ProfileApiTestCase
         [$width, $height, $type] = getimagesizefromstring((string) Storage::disk('s3')->get((string) $key));
         self::assertSame([256, 256, IMAGETYPE_WEBP], [$width, $height, $type]);
         $this->getJson(route('profile.show'))->assertJsonPath('data.avatar.url', 'https://cdn.example.com/'.$key);
+    }
+
+    #[Test]
+    #[DataProvider('otherFormats')]
+    public function it_accepts_other_supported_formats(string $format, int $type): void
+    {
+        $user = $this->signIn();
+        $file = $this->image(300, 200, $format, 'avatar.'.$format);
+        self::assertSame($type, getimagesizefromstring($file->getContent())[2]);
+
+        $this->upload($file)->assertOk();
+
+        $stored = getimagesizefromstring((string) Storage::disk('s3')->get((string) $this->avatarKey($user)));
+        self::assertSame(IMAGETYPE_WEBP, $stored[2]);
     }
 
     #[Test]
@@ -94,6 +120,31 @@ final class MyAvatarTest extends ProfileApiTestCase
         $this->signIn();
 
         $this->assertApiError($this->upload($this->file(str_repeat('a', 6 * 1024 * 1024))), 413, 'PAYLOAD_TOO_LARGE');
+    }
+
+    #[Test]
+    public function the_size_limit_is_inclusive(): void
+    {
+        $limit = 5 * 1024 * 1024;
+        $contents = str_pad($this->image(200, 200)->getContent(), $limit, "\0");
+        $this->signIn();
+
+        $this->upload($this->file($contents))->assertOk();
+        $this->assertApiError($this->upload($this->file($contents."\0")), 413, 'PAYLOAD_TOO_LARGE');
+    }
+
+    #[Test]
+    #[DataProvider('uploadLimitErrors')]
+    public function it_reports_a_file_rejected_by_php_as_too_large(int $error): void
+    {
+        $this->signIn();
+        $path = $this->file('')->getPathname();
+
+        $this->assertApiError(
+            $this->upload(new UploadedFile($path, 'avatar.jpg', error: $error, test: true)),
+            413,
+            'PAYLOAD_TOO_LARGE',
+        );
     }
 
     #[Test]
@@ -216,7 +267,12 @@ final class MyAvatarTest extends ProfileApiTestCase
     ): UploadedFile {
         $image = imagecreatetruecolor($width, $height);
         ob_start();
-        $format === 'gif' ? imagegif($image) : imagejpeg($image);
+        match ($format) {
+            'jpeg' => imagejpeg($image),
+            'png' => imagepng($image),
+            'webp' => imagewebp($image),
+            'gif' => imagegif($image),
+        };
 
         return $this->file((string) ob_get_clean(), $name);
     }
