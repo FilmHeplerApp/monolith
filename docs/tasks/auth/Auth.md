@@ -184,7 +184,7 @@ Use case не вызывает `TokenService` напрямую: он завис�
 4. Сгенерировать секретную фразу на языке пользователя (4.7), нормализовать и захешировать её дайджест.
 5. В одной транзакции (`TransactionRunnerContract`):
    - `User::register(...)`, `users->save()`;
-   - `UserPreference::create(userId, timezone, Theme::SYSTEM, language, InterfaceType::SWIPE, TimezonePolicy)`
+   - `UserPreference::create(userId, timezone, Theme::DARK, language, InterfaceType::SWIPE, TimezonePolicy)`
      и сохранение. Часовой пояс — `device.timezone`, если он проходит `TimezonePolicy`; иначе `Europe/Moscow`
      и warning в лог, регистрация не падает;
    - выпуск токенов через `IssueSessionTokens` без проверки нового устройства (сессия пишется в ту же БД

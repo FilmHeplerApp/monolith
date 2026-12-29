@@ -13,6 +13,9 @@ use DateTimeImmutable;
 
 final readonly class UserPreference
 {
+    public const Theme DEFAULT_THEME = Theme::DARK;
+
+
     public static function create(
         int            $userId,
         Timezone       $timezone,
@@ -38,7 +41,7 @@ final readonly class UserPreference
         return self::create(
             userId: $userId,
             timezone: Timezone::createFromString(Timezone::DEFAULT),
-            theme: Theme::SYSTEM,
+            theme: self::DEFAULT_THEME,
             language: Language::RU,
             interfaceType: InterfaceType::SWIPE,
             timezonePolicy: $timezonePolicy,

@@ -108,7 +108,7 @@ final class UserPreferenceTest extends TestCase
         self::assertNull($preference->id);
         self::assertSame(7, $preference->userId);
         self::assertSame(Timezone::DEFAULT, $preference->timezone->getValue());
-        self::assertSame(Theme::SYSTEM, $preference->theme);
+        self::assertSame(Theme::DARK, $preference->theme);
         self::assertSame(Language::RU, $preference->language);
         self::assertSame(InterfaceType::SWIPE, $preference->interfaceType);
     }

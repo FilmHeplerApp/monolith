@@ -31,7 +31,7 @@ final class GetMyProfileTest extends ProfileApiTestCase
             'role' => 'user',
             'avatar' => null,
             'registered_at' => self::NOW,
-            'preferences' => ['timezone' => 'Europe/Moscow', 'theme' => 'system', 'language' => 'ru', 'interface_type' => 'swipe'],
+            'preferences' => ['timezone' => 'Europe/Moscow', 'theme' => 'dark', 'language' => 'ru', 'interface_type' => 'swipe'],
             'library_counts' => ['watched' => 0, 'planned' => 0, 'not_interested' => 0],
             'stats_summary' => ['watched_count' => 0, 'average_rating' => null, 'total_watch_minutes' => 0],
             'subscription' => null,

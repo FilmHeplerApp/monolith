@@ -13,7 +13,6 @@ use App\Application\Users\Contracts\CredentialHasherContract;
 use App\Domain\Users\Entities\User;
 use App\Domain\Users\Entities\UserPreference;
 use App\Domain\Users\Enums\UserPreference\InterfaceType;
-use App\Domain\Users\Enums\UserPreference\Theme;
 use App\Domain\Users\Exceptions\InvalidUserValueException;
 use App\Domain\Users\Exceptions\UserAlreadyExistsException;
 use App\Domain\Users\Policies\BirthdayPolicy;
@@ -90,7 +89,7 @@ final readonly class RegisterUserHandler
             $this->preferences->save(UserPreference::create(
                 userId: $userId,
                 timezone: $timezone,
-                theme: Theme::SYSTEM,
+                theme: UserPreference::DEFAULT_THEME,
                 language: $command->language,
                 interfaceType: InterfaceType::SWIPE,
                 timezonePolicy: $this->timezonePolicy,
