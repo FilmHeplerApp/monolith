@@ -41,7 +41,7 @@ final class MyPreferencesTest extends ProfileApiTestCase
 
         $this->getJson(route('profile.preferences.show'))->assertOk()->assertExactJson(['data' => [
             'timezone' => 'Europe/Moscow',
-            'theme' => 'system',
+            'theme' => 'dark',
             'language' => 'ru',
             'interface_type' => 'swipe',
         ]]);
@@ -56,7 +56,7 @@ final class MyPreferencesTest extends ProfileApiTestCase
 
         $this->patchJson(route('profile.preferences.update'), ['timezone' => 'Europe/Kyiv'])->assertOk()->assertExactJson(['data' => [
             'timezone' => 'Europe/Kyiv',
-            'theme' => 'system',
+            'theme' => 'dark',
             'language' => 'ru',
             'interface_type' => 'swipe',
         ]]);

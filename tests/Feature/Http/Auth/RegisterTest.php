@@ -48,7 +48,7 @@ final class RegisterTest extends AuthApiTestCase
         self::assertSame([], array_diff($words, $dictionary));
         self::assertTrue(Hash::check($normalizer->digest((string) $normalizer->normalize($phrase)), (string) $user->secret_phrase_hash));
         self::assertSame('Europe/Moscow', $preference->timezone);
-        self::assertSame(Theme::SYSTEM, $preference->theme);
+        self::assertSame(Theme::DARK, $preference->theme);
         self::assertSame(Language::RU, $preference->language);
         self::assertSame(1, AuthSession::query()->count());
         Event::assertDispatched(UserRegistered::class, static fn (UserRegistered $event): bool => $event->userId === $user->id);

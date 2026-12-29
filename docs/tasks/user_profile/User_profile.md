@@ -93,7 +93,7 @@ Enum уже есть: `Theme` (`dark`, `light`, `system`), `Language` (`ru`, `en
     "registered_at": "2026-11-01T10:00:00Z",
     "preferences": {
       "timezone": "Europe/Moscow",
-      "theme": "system",
+      "theme": "dark",
       "language": "ru",
       "interface_type": "swipe"
     },
