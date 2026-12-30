@@ -37,6 +37,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Tests\Support\CommittedShikimoriDump;
 use Tests\Support\ProviderRecords;
@@ -308,7 +309,7 @@ final class ImportReliabilityTest extends TestCase
     {
         $mapper = $this->createStub(ProviderTitleMapperContract::class);
         $mapper->method('source')->willReturn(ProviderSource::Mock);
-        $title = (new ShikimoriTitleMapper)->map(ProviderRecords::shikimori($this->row('1')));
+        $title = (new ShikimoriTitleMapper(new NullLogger))->map(ProviderRecords::shikimori($this->row('1')));
         $mapper->method('map')->willReturn(new ProviderTitle(...array_replace(get_object_vars($title), [
             'source' => $provider,
             'externalId' => $externalId,
@@ -422,7 +423,7 @@ final class ImportReliabilityTest extends TestCase
         $mapper = $this->createStub(ProviderTitleMapperContract::class);
         $mapper->method('source')->willReturn(ProviderSource::Mock);
         $mapper->method('map')->willReturnCallback(function (ProviderTitleRecord $record): ProviderTitle {
-            $title = (new ShikimoriTitleMapper)->map(ProviderRecords::shikimori($this->row($record->externalId)));
+            $title = (new ShikimoriTitleMapper(new NullLogger))->map(ProviderRecords::shikimori($this->row($record->externalId)));
 
             return new ProviderTitle(...array_replace(get_object_vars($title), [
                 'source' => ProviderSource::Mock,
@@ -459,7 +460,7 @@ final class ImportReliabilityTest extends TestCase
         });
         $mapper = $this->createMock(ProviderTitleMapperContract::class);
         $mapper->method('source')->willReturn(ProviderSource::Jikan);
-        $title = (new ShikimoriTitleMapper)->map(ProviderRecords::shikimori($this->row('1')));
+        $title = (new ShikimoriTitleMapper(new NullLogger))->map(ProviderRecords::shikimori($this->row('1')));
         $mapper->expects(self::once())->method('map')->with(self::identicalTo($record))->willReturn(
             new ProviderTitle(...array_replace(get_object_vars($title), ['source' => ProviderSource::Jikan])),
         );
@@ -827,7 +828,7 @@ final class ImportReliabilityTest extends TestCase
     #[Test]
     public function it_does_not_persist_rejections_from_a_batch_that_never_committed(): void
     {
-        $mapper = new ShikimoriTitleMapper;
+        $mapper = new ShikimoriTitleMapper(new NullLogger);
         $client = new MockProviderClient([
             ProviderRecords::mock($mapper->map(ProviderRecords::shikimori(['id' => '1', 'status' => 'released']))),
             ProviderRecords::mock($mapper->map(ProviderRecords::shikimori($this->row('2')))),
@@ -940,7 +941,7 @@ final class ImportReliabilityTest extends TestCase
 
     private function client(string ...$ids): MockProviderClient
     {
-        return new MockProviderClient(array_map(fn (string $id) => ProviderRecords::mock((new ShikimoriTitleMapper)->map(ProviderRecords::shikimori($this->row($id)))), $ids));
+        return new MockProviderClient(array_map(fn (string $id) => ProviderRecords::mock((new ShikimoriTitleMapper(new NullLogger))->map(ProviderRecords::shikimori($this->row($id)))), $ids));
     }
 
     private function row(string $id): array

@@ -21,6 +21,7 @@ use Illuminate\Support\Sleep;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Tests\Support\ProviderRecords;
 use Tests\TestCase;
@@ -38,7 +39,7 @@ final class ShikimoriProviderClientTest extends TestCase
         $title = $titles[0];
         self::assertInstanceOf(ProviderTitleRecord::class, $title);
         self::assertSame($this->animeRow(), $title->payload);
-        $title = (new ShikimoriTitleMapper)->map($title);
+        $title = (new ShikimoriTitleMapper(new NullLogger))->map($title);
         self::assertSame(ProviderSource::Shikimori, $title->source);
         self::assertSame('5114', $title->externalId);
         self::assertSame('Стальной алхимик: Братство', $title->title?->getRu());
@@ -70,7 +71,7 @@ final class ShikimoriProviderClientTest extends TestCase
         $row['english'] = null;
         Http::fake(['*' => Http::response(['data' => ['animes' => [$row]]])]);
 
-        $title = (new ShikimoriTitleMapper)->map(iterator_to_array($this->client()->fetchTitles(limit: 1))[0]);
+        $title = (new ShikimoriTitleMapper(new NullLogger))->map(iterator_to_array($this->client()->fetchTitles(limit: 1))[0]);
 
         self::assertSame('Hagane no Renkinjutsushi', $title->title?->getEn());
     }
@@ -82,7 +83,7 @@ final class ShikimoriProviderClientTest extends TestCase
         $row['score'] = '0.0';
         Http::fake(['*' => Http::response(['data' => ['animes' => [$row]]])]);
 
-        self::assertSame(0.0, (new ShikimoriTitleMapper)->map(iterator_to_array($this->client()->fetchTitles(limit: 1))[0])->rating);
+        self::assertSame(0.0, (new ShikimoriTitleMapper(new NullLogger))->map(iterator_to_array($this->client()->fetchTitles(limit: 1))[0])->rating);
     }
 
     #[Test]
@@ -92,7 +93,7 @@ final class ShikimoriProviderClientTest extends TestCase
         $row['duration'] = 0;
         Http::fake(['*' => Http::response(['data' => ['animes' => [$row]]])]);
 
-        self::assertNull((new ShikimoriTitleMapper)->map(iterator_to_array($this->client()->fetchTitles(limit: 1))[0])->durationMinutes);
+        self::assertNull((new ShikimoriTitleMapper(new NullLogger))->map(iterator_to_array($this->client()->fetchTitles(limit: 1))[0])->durationMinutes);
     }
 
     #[Test]
@@ -164,7 +165,7 @@ final class ShikimoriProviderClientTest extends TestCase
     {
         $row = [...$this->animeRow(), 'kind' => $format, 'score' => '0.0', 'duration' => 0];
         Http::fake(['*' => Http::response(['data' => ['animes' => [$row]]])]);
-        $providerTitle = (new ShikimoriTitleMapper)->map(iterator_to_array($this->client()->fetchTitles(1))[0]);
+        $providerTitle = (new ShikimoriTitleMapper(new NullLogger))->map(iterator_to_array($this->client()->fetchTitles(1))[0]);
         $candidate = app(ProviderTitleToCandidateMapper::class)->map($providerTitle);
         self::assertSame('anime', $providerTitle->type);
         self::assertSame($format === null ? null : TitleFormat::tryFrom($format), $candidate->format);
@@ -187,7 +188,7 @@ final class ShikimoriProviderClientTest extends TestCase
     public function it_preserves_tv_and_movie_as_distinct_canonical_keys(): void
     {
         $mapper = app(ProviderTitleToCandidateMapper::class);
-        $rawMapper = new ShikimoriTitleMapper;
+        $rawMapper = new ShikimoriTitleMapper(new NullLogger);
         $factory = app(TitleCanonicalKeyFactory::class);
         $tv = $mapper->map($rawMapper->map(ProviderRecords::shikimori([...$this->animeRow(), 'kind' => 'tv'])));
         $movie = $mapper->map($rawMapper->map(ProviderRecords::shikimori([...$this->animeRow(), 'kind' => 'movie'])));

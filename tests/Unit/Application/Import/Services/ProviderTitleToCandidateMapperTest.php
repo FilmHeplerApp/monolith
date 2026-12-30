@@ -10,11 +10,13 @@ use App\Application\Import\Enums\ProviderSource;
 use App\Application\Import\Exceptions\ProviderTitleMappingException;
 use App\Application\Import\Services\ProviderTitleNormalizer;
 use App\Application\Import\Services\ProviderTitleToCandidateMapper;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
 use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 use App\Domain\Import\Enums\RejectionReason;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -41,6 +43,33 @@ final class ProviderTitleToCandidateMapperTest extends TestCase
             ['genres', 'target_audience', 'studios'],
             array_map(static fn ($attribute): string => $attribute->code, $candidate->attributes),
         );
+    }
+
+    #[Test]
+    public function it_carries_the_catalog_fields(): void
+    {
+        $updatedAt = new DateTimeImmutable('2026-10-01T09:00:00Z');
+        $title = new ProviderTitle(...array_replace(get_object_vars($this->title()), [
+            'episodes' => 64,
+            'ageRating' => AgeRating::EIGHTEEN,
+            'isAdult' => true,
+            'providerUpdatedAt' => $updatedAt,
+        ]));
+
+        $candidate = $this->mapper()->map($title);
+
+        self::assertSame(64, $candidate->episodes);
+        self::assertSame(AgeRating::EIGHTEEN, $candidate->ageRating);
+        self::assertTrue($candidate->isAdult);
+        self::assertSame($updatedAt, $candidate->providerUpdatedAt);
+    }
+
+    #[Test]
+    public function it_keeps_a_title_with_an_implausible_number_of_episodes(): void
+    {
+        $title = new ProviderTitle(...array_replace(get_object_vars($this->title()), ['episodes' => 10001]));
+
+        self::assertNull($this->mapper()->map($title)->episodes);
     }
 
     #[Test]

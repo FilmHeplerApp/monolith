@@ -9,7 +9,9 @@ use App\Application\Import\DTOs\ProviderAttribute;
 use App\Application\Import\DTOs\ProviderTitleRecord;
 use App\Application\Import\Enums\ProviderSource;
 use App\Application\Import\Exceptions\ProviderException;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
+use DateTimeImmutable;
 use Generator;
 use InvalidArgumentException;
 
@@ -125,6 +127,9 @@ final class MockProviderClient implements ProviderClientContract
                 rating: 9.1,
                 ratingCount: 100000,
                 posterUrl: 'https://mock.local/posters/5114.jpg',
+                episodes: 64,
+                ageRating: AgeRating::SIXTEEN,
+                updatedAt: new DateTimeImmutable('2026-10-01T09:00:00Z'),
             ),
             self::fixture(
                 externalId: '1',
@@ -137,6 +142,9 @@ final class MockProviderClient implements ProviderClientContract
                 rating: 8.8,
                 ratingCount: 75000,
                 posterUrl: 'https://mock.local/posters/1.jpg',
+                episodes: 26,
+                ageRating: AgeRating::EIGHTEEN,
+                updatedAt: new DateTimeImmutable('2026-10-01T09:00:00Z'),
             ),
             self::fixture(
                 externalId: '9253',
@@ -149,6 +157,9 @@ final class MockProviderClient implements ProviderClientContract
                 rating: 9.0,
                 ratingCount: 90000,
                 posterUrl: 'https://mock.local/posters/9253.jpg',
+                episodes: 24,
+                ageRating: AgeRating::TWELVE,
+                updatedAt: new DateTimeImmutable('2026-10-01T09:00:00Z'),
             ),
             self::fixture(
                 externalId: '52991',
@@ -204,6 +215,8 @@ final class MockProviderClient implements ProviderClientContract
                 rating: null,
                 ratingCount: null,
                 status: 'announced',
+                ageRating: AgeRating::EIGHTEEN,
+                isAdult: true,
             ),
             self::fixture(
                 externalId: '999999',
@@ -274,21 +287,25 @@ final class MockProviderClient implements ProviderClientContract
     }
 
     private static function fixture(
-        string  $externalId,
-        ?string $titleRu = 'Тестовый тайтл',
-        ?string $titleEn = 'Test title',
-        ?string $descriptionRu = 'Тестовое описание.',
-        ?string $descriptionEn = null,
-        array   $genres = ['test'],
-        array   $studios = [],
-        ?int    $year = 2024,
-        ?int    $durationMinutes = 24,
-        ?float  $rating = 7.5,
-        ?int    $ratingCount = 100,
-        ?string $posterUrl = null,
-        ?string $bannerUrl = null,
-        string  $type = 'anime',
-        string  $status = 'released',
+        string             $externalId,
+        ?string            $titleRu = 'Тестовый тайтл',
+        ?string            $titleEn = 'Test title',
+        ?string            $descriptionRu = 'Тестовое описание.',
+        ?string            $descriptionEn = null,
+        array              $genres = ['test'],
+        array              $studios = [],
+        ?int               $year = 2024,
+        ?int               $durationMinutes = 24,
+        ?float             $rating = 7.5,
+        ?int               $ratingCount = 100,
+        ?string            $posterUrl = null,
+        ?string            $bannerUrl = null,
+        string             $type = 'anime',
+        string             $status = 'released',
+        ?int               $episodes = null,
+        ?AgeRating         $ageRating = null,
+        bool               $isAdult = false,
+        ?DateTimeImmutable $updatedAt = null,
     ): ProviderTitleRecord {
         return new ProviderTitleRecord(
             source: ProviderSource::Mock,
@@ -304,6 +321,10 @@ final class MockProviderClient implements ProviderClientContract
                 'type' => $type,
                 'status' => $status,
                 'ratingCount' => $ratingCount,
+                'episodes' => $episodes,
+                'ageRating' => $ageRating,
+                'isAdult' => $isAdult,
+                'providerUpdatedAt' => $updatedAt,
                 'attributes' => [
                     ...self::attributes('genres', ...$genres),
                     ...self::attributes('studios', ...$studios),

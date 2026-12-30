@@ -17,6 +17,7 @@ use App\Application\Import\Services\CatalogImportBatchSaver;
 use App\Application\Import\Services\CatalogTitlePackDataFactory;
 use App\Application\Import\UseCases\ImportTitlesFromProvider;
 use App\Application\Media\UseCases\RecordTitleImageIngestionsHandler;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
 use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
@@ -335,6 +336,45 @@ final class CatalogCandidateSinkTest extends TestCase
         );
         self::assertSame(['Детское', 'Сёнен'], $this->attributesOf('Дораэмон (2005)', Title::FIELD_TITLE_RU)['target_audience']);
         $this->assertDatabaseHas(AttributeOption::TABLE_NAME, [AttributeOption::FIELD_VALUE_RU => 'Удостоено наград', AttributeOption::FIELD_VALUE_EN => 'Award Winning']);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_saves_the_catalog_fields_of_shikimori_titles_and_keeps_adult_ones(): void
+    {
+        $this->seed(AttributeDefinitionSeeder::class);
+        $row = collect(file(base_path('static/Fixtures/Shikimori/animes.ndjson')))
+            ->map(static fn (string $line): array => json_decode($line, true, 512, JSON_THROW_ON_ERROR))
+            ->firstWhere('name', 'Cowboy Bebop');
+        $adult = array_replace($row, ['id' => '900001', 'malId' => '900001', 'name' => 'Adult title', 'english' => 'Adult title', 'russian' => null, 'rating' => 'rx']);
+        $directory = sys_get_temp_dir().'/catalog-sink-fields-'.bin2hex(random_bytes(8));
+        CommittedShikimoriDump::configure(CommittedShikimoriDump::create(
+            $directory,
+            json_encode($row, JSON_THROW_ON_ERROR)."\n".json_encode($adult, JSON_THROW_ON_ERROR)."\n",
+        ));
+
+        try {
+            $this->importer()->execute(ProviderSource::Shikimori, ProviderDataSource::Dump);
+        } finally {
+            File::deleteDirectory($directory);
+        }
+
+        $title = Title::query()->where(Title::FIELD_TITLE_EN, 'Cowboy Bebop')->firstOrFail();
+        self::assertSame(TitleFormat::TV, $title->format);
+        self::assertSame($row['episodes'], $title->episodes);
+        self::assertSame(AgeRating::EIGHTEEN, $title->age_rating);
+        self::assertFalse($title->is_adult);
+        self::assertEquals([
+            'shikimori' => [
+                'score' => $row['score'],
+                'number_of_ratings' => array_sum(array_column($row['scoresStats'], 'count')),
+                'updated_at' => Carbon::parse($row['updatedAt'])->utc()->format('Y-m-d\TH:i:s\Z'),
+            ],
+        ], $title->provider_data);
+
+        $adultTitle = Title::query()->where(Title::FIELD_TITLE_EN, 'Adult title')->firstOrFail();
+        self::assertSame(AgeRating::EIGHTEEN, $adultTitle->age_rating);
+        self::assertTrue($adultTitle->is_adult);
     }
 
     #[Test]

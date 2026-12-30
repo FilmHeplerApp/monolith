@@ -8,6 +8,7 @@ use App\Application\Import\DTOs\ProviderAttribute;
 use App\Application\Import\DTOs\ProviderTitle;
 use App\Application\Import\DTOs\ProviderTitleRecord;
 use App\Application\Import\Enums\ProviderSource;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 use App\Infrastructure\Providers\Shikimori\Mappers\ShikimoriTitleMapper;
@@ -15,6 +16,10 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Stringable;
 
 final class ShikimoriTitleMapperTest extends TestCase
 {
@@ -37,7 +42,7 @@ final class ShikimoriTitleMapperTest extends TestCase
             'scoresStats' => [['count' => 4], ['count' => 6]],
         ]);
 
-        $title = (new ShikimoriTitleMapper)->map($record);
+        $title = (new ShikimoriTitleMapper(new NullLogger))->map($record);
 
         self::assertSame(ProviderSource::Shikimori, $title->source);
         self::assertSame('42', $title->externalId);
@@ -58,7 +63,7 @@ final class ShikimoriTitleMapperTest extends TestCase
     #[Test]
     public function it_leaves_missing_optional_data_unknown(): void
     {
-        $title = (new ShikimoriTitleMapper)->map(new ProviderTitleRecord(ProviderSource::Shikimori, '42', []));
+        $title = (new ShikimoriTitleMapper(new NullLogger))->map(new ProviderTitleRecord(ProviderSource::Shikimori, '42', []));
 
         self::assertSame('42', $title->externalId);
         self::assertNull($title->title);
@@ -73,7 +78,7 @@ final class ShikimoriTitleMapperTest extends TestCase
     {
         $this->expectException(InvalidArgumentException::class);
 
-        (new ShikimoriTitleMapper)->map(new ProviderTitleRecord(ProviderSource::Jikan, '42', []));
+        (new ShikimoriTitleMapper(new NullLogger))->map(new ProviderTitleRecord(ProviderSource::Jikan, '42', []));
     }
 
     #[Test]
@@ -225,9 +230,101 @@ final class ShikimoriTitleMapperTest extends TestCase
         self::assertSame(2001, $title->year);
     }
 
+    #[Test]
+    #[DataProvider('ageRatings')]
+    public function it_maps_the_age_rating(mixed $rating, ?AgeRating $ageRating, bool $isAdult): void
+    {
+        $title = $this->map(['rating' => $rating]);
+
+        self::assertSame($ageRating, $title->ageRating);
+        self::assertSame($isAdult, $title->isAdult);
+    }
+
+    public static function ageRatings(): array
+    {
+        return [
+            'g' => ['g', AgeRating::ZERO, false],
+            'pg' => ['pg', AgeRating::SIX, false],
+            'pg_13' => ['pg_13', AgeRating::TWELVE, false],
+            'padded pg_13' => [' pg_13 ', AgeRating::TWELVE, false],
+            'r' => ['r', AgeRating::SIXTEEN, false],
+            'r_plus' => ['r_plus', AgeRating::EIGHTEEN, false],
+            'rx' => ['rx', AgeRating::EIGHTEEN, true],
+            'upper case rx' => ['RX', AgeRating::EIGHTEEN, true],
+            'none' => ['none', null, false],
+            'null' => [null, null, false],
+            'unknown' => ['nc17', null, false],
+            'unexpected shape' => [['rx'], null, false],
+        ];
+    }
+
+    #[Test]
+    public function it_reports_every_unknown_age_rating_once(): void
+    {
+        $logger = $this->logger();
+        $mapper = new ShikimoriTitleMapper($logger);
+
+        foreach (['nc17', 'NC17', 'none', null, 'pg', 'x', 'nc17'] as $rating) {
+            $mapper->map(new ProviderTitleRecord(ProviderSource::Shikimori, '42', ['rating' => $rating]));
+        }
+
+        self::assertSame([['notice', 'nc17'], ['notice', 'x']], $logger->entries);
+    }
+
+    #[Test]
+    #[DataProvider('episodes')]
+    public function it_maps_only_a_positive_integer_number_of_episodes(mixed $value, ?int $episodes): void
+    {
+        self::assertSame($episodes, $this->map(['episodes' => $value])->episodes);
+    }
+
+    public static function episodes(): array
+    {
+        return [
+            'known' => [24, 24],
+            'zero' => [0, null],
+            'negative' => [-1, null],
+            'numeric string' => ['12', null],
+            'null' => [null, null],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('updateTimes')]
+    public function it_maps_the_provider_update_time_to_utc(mixed $value, ?string $expected): void
+    {
+        self::assertSame($expected, $this->map(['updatedAt' => $value])->providerUpdatedAt?->format('Y-m-d H:i:s e'));
+    }
+
+    public static function updateTimes(): array
+    {
+        return [
+            'offset' => ['2026-10-01T12:00:00+03:00', '2026-10-01 09:00:00 UTC'],
+            'utc' => ['2026-10-01T12:00:00Z', '2026-10-01 12:00:00 UTC'],
+            'garbage' => ['garbage', null],
+            'relative' => ['tomorrow', null],
+            'overflowing date' => ['2026-02-31T12:00:00+03:00', null],
+            'null' => [null, null],
+        ];
+    }
+
 
     private function map(array $payload): ProviderTitle
     {
-        return (new ShikimoriTitleMapper)->map(new ProviderTitleRecord(ProviderSource::Shikimori, '42', $payload));
+        return (new ShikimoriTitleMapper(new NullLogger))->map(new ProviderTitleRecord(ProviderSource::Shikimori, '42', $payload));
+    }
+
+    private function logger(): LoggerInterface
+    {
+        return new class extends AbstractLogger
+        {
+            public array $entries = [];
+
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->entries[] = [$level, $context['rating'] ?? null];
+            }
+        };
     }
 }

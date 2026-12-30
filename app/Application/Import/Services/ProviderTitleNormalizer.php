@@ -8,6 +8,9 @@ use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 
 final readonly class ProviderTitleNormalizer
 {
+    private const int MAX_EPISODES = 10000;
+
+
     public function __construct(
         private int $maxDescriptionLength = 1000,
     ) {}
@@ -37,6 +40,11 @@ final readonly class ProviderTitleNormalizer
             $this->normalizeDescription($description->getRu()),
             $this->normalizeDescription($description->getEn()),
         );
+    }
+
+    public function normalizeEpisodes(?int $episodes): ?int
+    {
+        return $episodes === null || $episodes < 1 || $episodes > self::MAX_EPISODES ? null : $episodes;
     }
 
 

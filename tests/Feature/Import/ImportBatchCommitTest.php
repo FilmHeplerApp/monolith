@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Tests\Support\ProviderRecords;
 use Tests\Support\StartsImportRuns;
@@ -355,7 +356,7 @@ final class ImportBatchCommitTest extends TestCase
         Log::shouldReceive('info')->once()->with('Import candidate accepted.', \Mockery::type('array'));
         $recorder = app(EloquentImportRunRecorder::class);
         $run = $this->startRun(ProviderSource::Mock, ProviderDataSource::Api, null);
-        $candidate = app(ProviderTitleToCandidateMapper::class)->map((new ShikimoriTitleMapper)->map(ProviderRecords::shikimori([
+        $candidate = app(ProviderTitleToCandidateMapper::class)->map((new ShikimoriTitleMapper(new NullLogger))->map(ProviderRecords::shikimori([
             'id' => '1', 'russian' => 'Тайтл', 'status' => 'released',
         ])));
         $sink = new LogCandidateSink;
@@ -385,7 +386,7 @@ final class ImportBatchCommitTest extends TestCase
         $run = $this->startRun(ProviderSource::Mock, ProviderDataSource::Api, null);
         $sink = new LogCandidateSink;
         foreach (['1', '2'] as $id) {
-            $sink->consume(app(ProviderTitleToCandidateMapper::class)->map((new ShikimoriTitleMapper)->map(ProviderRecords::shikimori([
+            $sink->consume(app(ProviderTitleToCandidateMapper::class)->map((new ShikimoriTitleMapper(new NullLogger))->map(ProviderRecords::shikimori([
                 'id' => $id, 'russian' => 'Тайтл '.$id, 'status' => 'released',
             ]))), FilterDecision::accept());
         }

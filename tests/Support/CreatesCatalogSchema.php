@@ -58,6 +58,7 @@ trait CreatesCatalogSchema
             $table->timestamp(Title::FIELD_LAST_SYNCED_AT)->nullable();
             $table->timestamps();
         });
+        (require database_path('migrations/2026_12_30_000001_add_catalog_fields_to_titles.php'))->up();
 
         Schema::create(AttributeOption::TABLE_NAME, function (Blueprint $table): void {
             $table->id();

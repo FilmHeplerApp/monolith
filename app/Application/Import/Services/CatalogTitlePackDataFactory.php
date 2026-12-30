@@ -6,6 +6,7 @@ namespace App\Application\Import\Services;
 
 use App\Application\Import\DTOs\CatalogAttributePackData;
 use App\Application\Import\DTOs\CatalogTitlePackData;
+use App\Domain\Catalog\ValueObjects\Title\ProviderData;
 use App\Domain\Import\DTOs\CandidateAttribute;
 use App\Domain\Import\DTOs\KeyedTitleCandidate;
 use LogicException;
@@ -40,6 +41,16 @@ final readonly class CatalogTitlePackDataFactory
                     values: $attribute->values,
                 ),
                 $candidate->attributes,
+            ),
+            format: $candidate->format,
+            episodes: $candidate->episodes,
+            ageRating: $candidate->ageRating,
+            isAdult: $candidate->isAdult,
+            providerData: ProviderData::create(
+                source: $candidate->source,
+                score: $candidate->providerScore,
+                numberOfRatings: $candidate->providerScoreCount,
+                updatedAt: $candidate->providerUpdatedAt,
             ),
         );
     }

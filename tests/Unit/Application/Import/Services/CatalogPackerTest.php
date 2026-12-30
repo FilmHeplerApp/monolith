@@ -10,10 +10,13 @@ use App\Application\Import\DTOs\CatalogPackInput;
 use App\Application\Import\DTOs\CatalogTitlePackData;
 use App\Application\Import\Services\CatalogPacker;
 use App\Domain\Catalog\Enums\AttributeDefinition\AttributeValueType;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
+use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\Enums\Title\TitleUpdatedBy;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
+use App\Domain\Catalog\ValueObjects\Title\ProviderData;
 use App\Domain\Catalog\ValueObjects\Title\TitleCanonicalKey;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -564,6 +567,27 @@ final class CatalogPackerTest extends TestCase
         self::assertSame(['Экшен'], $packed->titleAttributes[0]->value->getArray());
         self::assertSame(['Драма'], $packed->titleAttributes[1]->value->getArray());
         self::assertSame(TitleContentType::MOVIE, $packed->titleAttributes[1]->contentTypeCode);
+    }
+
+    #[Test]
+    public function it_carries_the_catalog_fields_to_the_writer(): void
+    {
+        $providerData = ProviderData::create('shikimori', 8.75, 100, null);
+        $title = new CatalogTitlePackData(...array_replace(get_object_vars($this->title()), [
+            'format' => TitleFormat::TV,
+            'episodes' => 220,
+            'ageRating' => AgeRating::EIGHTEEN,
+            'isAdult' => true,
+            'providerData' => $providerData,
+        ]));
+
+        $packed = (new CatalogPacker)->pack(new CatalogPackInput([$title], []))->titles[0];
+
+        self::assertSame(TitleFormat::TV, $packed->format);
+        self::assertSame(220, $packed->episodes);
+        self::assertSame(AgeRating::EIGHTEEN, $packed->ageRating);
+        self::assertTrue($packed->isAdult);
+        self::assertSame($providerData, $packed->providerData);
     }
 
 

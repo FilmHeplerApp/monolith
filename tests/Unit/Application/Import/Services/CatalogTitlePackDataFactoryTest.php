@@ -7,13 +7,16 @@ namespace Tests\Unit\Application\Import\Services;
 use App\Application\Import\Services\CatalogTitlePackDataFactory;
 use App\Application\Import\Services\ImportAttributeRegistry;
 use App\Domain\Catalog\Enums\AttributeDefinition\AttributeValueType;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
+use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 use App\Domain\Catalog\ValueObjects\Title\TitleCanonicalKey;
 use App\Domain\Import\DTOs\CandidateAttribute;
 use App\Domain\Import\DTOs\KeyedTitleCandidate;
 use App\Domain\Import\DTOs\TitleCandidate;
+use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\Test;
@@ -53,6 +56,30 @@ final class CatalogTitlePackDataFactoryTest extends TestCase
         self::assertSame('studios', $packData->attributes[1]->code);
         self::assertSame(AttributeValueType::ARRAY, $packData->attributes[1]->valueType);
         self::assertSame($studios, $packData->attributes[1]->values);
+    }
+
+    #[Test]
+    public function it_transfers_the_catalog_fields_and_the_provider_data(): void
+    {
+        $updatedAt = new DateTimeImmutable('2026-10-01T09:00:00Z');
+        $candidate = new TitleCandidate(...array_replace(get_object_vars($this->candidate()), [
+            'format' => TitleFormat::TV,
+            'episodes' => 26,
+            'ageRating' => AgeRating::EIGHTEEN,
+            'isAdult' => true,
+            'providerUpdatedAt' => $updatedAt,
+        ]));
+
+        $packData = $this->factory()->create(new KeyedTitleCandidate($candidate, TitleCanonicalKey::createFromString('key')), false);
+
+        self::assertSame(TitleFormat::TV, $packData->format);
+        self::assertSame(26, $packData->episodes);
+        self::assertSame(AgeRating::EIGHTEEN, $packData->ageRating);
+        self::assertTrue($packData->isAdult);
+        self::assertSame('shikimori', $packData->providerData?->getSource());
+        self::assertSame(8.75, $packData->providerData->getScore());
+        self::assertSame(100, $packData->providerData->getNumberOfRatings());
+        self::assertSame($updatedAt, $packData->providerData->getUpdatedAt());
     }
 
     #[Test]
