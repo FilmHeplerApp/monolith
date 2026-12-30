@@ -9,13 +9,35 @@ use App\Application\Import\DTOs\ProviderAttribute;
 use App\Application\Import\DTOs\ProviderTitle;
 use App\Application\Import\DTOs\ProviderTitleRecord;
 use App\Application\Import\Enums\ProviderSource;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
 use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
 use InvalidArgumentException;
+use Psr\Log\LoggerInterface;
 
-final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
+final class ShikimoriTitleMapper implements ProviderTitleMapperContract
 {
+    private const string ADULT_RATING = 'rx';
+    private const string UNRATED = 'none';
+    private const array AGE_RATINGS = [
+        'g' => AgeRating::ZERO,
+        'pg' => AgeRating::SIX,
+        'pg_13' => AgeRating::TWELVE,
+        'r' => AgeRating::SIXTEEN,
+        'r_plus' => AgeRating::EIGHTEEN,
+        self::ADULT_RATING => AgeRating::EIGHTEEN,
+    ];
+
+
+    private array $reportedRatings = [];
+
+
+    public function __construct(private readonly LoggerInterface $logger) {}
+
     public function source(): ProviderSource
     {
         return ProviderSource::Shikimori;
@@ -29,6 +51,7 @@ final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
         $row = $record->payload;
         $status = strtolower($this->cleanString($row['status'] ?? null) ?? '');
         $kind = $this->cleanString($row['kind'] ?? null);
+        $rating = strtolower($this->cleanString($row['rating'] ?? null) ?? self::UNRATED);
 
         return new ProviderTitle(
             source: ProviderSource::Shikimori,
@@ -54,9 +77,47 @@ final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
                 ...$this->mapTaxonomy($row['genres'] ?? []),
                 ...$this->mapStudios($row['studios'] ?? []),
             ],
+            episodes: $this->mapEpisodes($row['episodes'] ?? null),
+            ageRating: $this->mapAgeRating($rating),
+            isAdult: $rating === self::ADULT_RATING,
+            providerUpdatedAt: $this->mapUpdatedAt($row['updatedAt'] ?? null),
         );
     }
 
+
+    private function mapEpisodes(mixed $value): ?int
+    {
+        return is_int($value) && $value > 0 ? $value : null;
+    }
+
+    private function mapAgeRating(string $rating): ?AgeRating
+    {
+        $ageRating = self::AGE_RATINGS[$rating] ?? null;
+
+        if ($ageRating === null && $rating !== self::UNRATED && !isset($this->reportedRatings[$rating])) {
+            $this->reportedRatings[$rating] = true;
+            $this->logger->notice('Unknown Shikimori age rating.', ['rating' => $rating]);
+        }
+
+        return $ageRating;
+    }
+
+    private function mapUpdatedAt(mixed $value): ?DateTimeImmutable
+    {
+        $value = $this->cleanString($value);
+
+        if ($value === null) {
+            return null;
+        }
+
+        $updatedAt = DateTimeImmutable::createFromFormat(DateTimeInterface::ATOM, $value);
+
+        if ($updatedAt === false || DateTimeImmutable::getLastErrors() !== false) {
+            return null;
+        }
+
+        return $updatedAt->setTimezone(new DateTimeZone('UTC'));
+    }
 
     private function mapTaxonomy(mixed $items): array
     {
@@ -79,7 +140,6 @@ final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
         return $attributes;
     }
 
-
     private function mapStudios(mixed $studios): array
     {
         $attributes = [];
@@ -94,7 +154,6 @@ final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
         return $attributes;
     }
 
-
     private function ratingCount(mixed $stats): ?int
     {
         $counts = array_filter(
@@ -104,13 +163,10 @@ final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
 
         $sum = array_sum($counts);
 
-        // An int overflow turns the sum into a float: the total is then unknown.
         return $counts === [] || !is_int($sum) ? null : $sum;
     }
 
     /**
-     * Keeps the JSON objects of a list; any other shape is treated as unknown data.
-     *
      * @return list<array<string, mixed>>
      */
     private function objectsOf(mixed $value): array
@@ -144,7 +200,6 @@ final readonly class ShikimoriTitleMapper implements ProviderTitleMapperContract
 
         $number = $this->nullableFloat($value);
 
-        // Outside the int range a cast is meaningless: treat the value as unknown.
         return $number === null || $number < PHP_INT_MIN || $number >= PHP_INT_MAX ? null : (int) $number;
     }
 

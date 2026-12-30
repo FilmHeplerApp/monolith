@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Domain\Catalog\Entities;
 
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
+use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\Enums\Title\TitleUpdatedBy;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 use App\Domain\Catalog\ValueObjects\Title\Duration;
+use App\Domain\Catalog\ValueObjects\Title\ProviderData;
 use App\Domain\Catalog\ValueObjects\Title\ReleaseYear;
 use App\Domain\Catalog\ValueObjects\Title\TitleCanonicalKey;
 use App\Domain\Catalog\ValueObjects\Title\TitleRating;
@@ -19,7 +22,8 @@ use DateTimeImmutable;
 final readonly class Title
 {
     /**
-     * @param list<TitleAttribute> $attributes
+     * @param  list<TitleAttribute>  $attributes
+     * @param  list<ProviderData>  $providerData
      */
     public function __construct(
         public ?int               $id,
@@ -44,6 +48,10 @@ final readonly class Title
         public ?DateTimeImmutable $createdAt = null,
         public ?DateTimeImmutable $updatedAt = null,
         public array              $attributes = [],
-    ) {
-    }
+        public ?TitleFormat       $format = null,
+        public ?int               $episodes = null,
+        public ?AgeRating         $ageRating = null,
+        public bool               $isAdult = false,
+        public array              $providerData = [],
+    ) {}
 }

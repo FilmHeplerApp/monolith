@@ -10,10 +10,12 @@ use App\Application\Import\DTOs\ProviderTitleRecord;
 use App\Application\Import\Enums\ProviderSource;
 use App\Application\Import\Exceptions\ProviderRateLimitedException;
 use App\Application\Import\Exceptions\ProviderUnavailableException;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 use App\Infrastructure\Providers\Mock\MockProviderClient;
 use App\Infrastructure\Providers\Mock\MockTitleMapper;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ProviderRecords;
@@ -217,6 +219,35 @@ final class MockProviderClientTest extends TestCase
         self::assertNull($empty->year);
         self::assertNull($empty->durationMinutes);
         self::assertNull($empty->rating);
+    }
+
+    #[Test]
+    #[DataProvider('catalogFields')]
+    public function it_includes_catalog_fields_in_the_default_fixtures(
+        string     $externalId,
+        ?int       $episodes,
+        ?AgeRating $ageRating,
+        bool       $isAdult,
+        ?string    $updatedAt,
+    ): void {
+        $record = new MockProviderClient()->fetchTitleByExternalId($externalId);
+        self::assertNotNull($record);
+
+        $title = (new MockTitleMapper)->map($record);
+
+        self::assertSame($episodes, $title->episodes);
+        self::assertSame($ageRating, $title->ageRating);
+        self::assertSame($isAdult, $title->isAdult);
+        self::assertSame($updatedAt, $title->providerUpdatedAt?->format('Y-m-d H:i:s'));
+    }
+
+    public static function catalogFields(): array
+    {
+        return [
+            'known fields' => ['5114', 64, AgeRating::SIXTEEN, false, '2026-10-01 09:00:00'],
+            'adult title' => ['58567', null, AgeRating::EIGHTEEN, true, null],
+            'unknown fields' => ['48926', null, null, false, null],
+        ];
     }
 
     #[Test]

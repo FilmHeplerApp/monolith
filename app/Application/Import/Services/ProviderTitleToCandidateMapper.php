@@ -77,6 +77,10 @@ final readonly class ProviderTitleToCandidateMapper
             bannerUrl: $title->bannerUrl,
             attributes: $this->mapAttributes($title),
             format: $title->format,
+            episodes: $this->normalizer->normalizeEpisodes($title->episodes),
+            ageRating: $title->ageRating,
+            isAdult: $title->isAdult,
+            providerUpdatedAt: $title->providerUpdatedAt,
         );
     }
 

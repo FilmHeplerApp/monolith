@@ -2,7 +2,9 @@
 
 namespace App\Infrastructure\Persistence\Eloquent\Models\Catalog;
 
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
+use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\Enums\Title\TitleUpdatedBy;
 use Carbon\Carbon;
@@ -24,6 +26,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $release_year
  * @property string $type
  * @property string $status
+ * @property TitleFormat|null $format
+ * @property int|null $episodes
+ * @property AgeRating|null $age_rating
+ * @property bool $is_adult
+ * @property array<string, array{score: float|null, number_of_ratings: int|null, updated_at: string|null}> $provider_data
  * @property string|null $poster_key
  * @property string|null $poster_thumb_key
  * @property string|null $banner_key
@@ -60,6 +67,11 @@ class Title extends Model
     public const string FIELD_RELEASE_YEAR = 'release_year';
     public const string FIELD_TYPE = 'type';
     public const string FIELD_STATUS = 'status';
+    public const string FIELD_FORMAT = 'format';
+    public const string FIELD_EPISODES = 'episodes';
+    public const string FIELD_AGE_RATING = 'age_rating';
+    public const string FIELD_IS_ADULT = 'is_adult';
+    public const string FIELD_PROVIDER_DATA = 'provider_data';
     public const string FIELD_POSTER_KEY = 'poster_key';
     public const string FIELD_POSTER_THUMB_KEY = 'poster_thumb_key';
     public const string FIELD_BANNER_KEY = 'banner_key';
@@ -88,6 +100,11 @@ class Title extends Model
         self::FIELD_RELEASE_YEAR,
         self::FIELD_TYPE,
         self::FIELD_STATUS,
+        self::FIELD_FORMAT,
+        self::FIELD_EPISODES,
+        self::FIELD_AGE_RATING,
+        self::FIELD_IS_ADULT,
+        self::FIELD_PROVIDER_DATA,
         self::FIELD_POSTER_KEY,
         self::FIELD_POSTER_THUMB_KEY,
         self::FIELD_BANNER_KEY,
@@ -115,6 +132,11 @@ class Title extends Model
         return [
             self::FIELD_TYPE => TitleContentType::class,
             self::FIELD_STATUS => TitleStatus::class,
+            self::FIELD_FORMAT => TitleFormat::class,
+            self::FIELD_EPISODES => 'integer',
+            self::FIELD_AGE_RATING => AgeRating::class,
+            self::FIELD_IS_ADULT => 'boolean',
+            self::FIELD_PROVIDER_DATA => 'array',
             self::FIELD_EMBEDDING => 'array',
             self::FIELD_RATING_AVG => 'float',
             self::FIELD_RELEASE_YEAR => 'integer',

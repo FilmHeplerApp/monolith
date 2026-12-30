@@ -18,6 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Tests\Support\ProviderRecords;
 use Tests\Support\SingleProviderClientFactory;
@@ -89,7 +90,7 @@ final class LogCandidateSinkTest extends TestCase
         $this->previousErrorLog = (string) ini_get('error_log');
         ini_set('error_log', $this->fallbackPath);
         config()->set('import.checkpoint_every', 2);
-        $mapper = new ShikimoriTitleMapper;
+        $mapper = new ShikimoriTitleMapper(new NullLogger);
         $records = array_map(static fn (string $id) => ProviderRecords::mock($mapper->map(ProviderRecords::shikimori([
             'id' => $id,
             'russian' => 'Title '.$id,

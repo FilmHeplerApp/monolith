@@ -6,14 +6,18 @@ namespace App\Infrastructure\Persistence\Eloquent\Bulk\Catalog;
 
 use App\Application\Catalog\DTOs\TitleData;
 use App\Domain\Catalog\Enums\Title\TitleUpdatedBy;
+use App\Domain\Catalog\ValueObjects\Title\ProviderData;
 use App\Infrastructure\Persistence\Eloquent\Models\Catalog\Title;
 use DateTimeInterface;
+use DateTimeZone;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Facades\DB;
+use JsonException;
 
 class TitleBulkWriter
 {
     private const int CHUNK_SIZE = 1000;
+    private const string UTC_FORMAT = 'Y-m-d\TH:i:s\Z';
 
 
     /** @param list<TitleData> $titleData */
@@ -39,6 +43,11 @@ class TitleBulkWriter
                     Title::FIELD_RELEASE_YEAR,
                     Title::FIELD_TYPE,
                     Title::FIELD_STATUS,
+                    Title::FIELD_FORMAT,
+                    Title::FIELD_EPISODES,
+                    Title::FIELD_AGE_RATING => $this->preserveAgeRestriction(Title::FIELD_AGE_RATING),
+                    Title::FIELD_IS_ADULT => $this->preserveAgeRestriction(Title::FIELD_IS_ADULT),
+                    Title::FIELD_PROVIDER_DATA => $this->mergeProviderData(),
                     Title::FIELD_IS_INCOMPLETE => $this->preserveAdminValue(Title::FIELD_IS_INCOMPLETE),
                     Title::FIELD_UPDATED_BY => $this->preserveAdminValue(Title::FIELD_UPDATED_BY),
                     Title::FIELD_LAST_SYNCED_AT => $this->syncTimestamp(),
@@ -82,8 +91,9 @@ class TitleBulkWriter
 
 
     /**
-     * @param  list<TitleData>  $dtoChunk
+     * @param list<TitleData> $dtoChunk
      * @return list<array<string, mixed>>
+     * @throws JsonException
      */
     private function unpackTitleData(array $dtoChunk, DateTimeInterface $now): array
     {
@@ -102,6 +112,11 @@ class TitleBulkWriter
                 Title::FIELD_RELEASE_YEAR => $titleData->releaseYear?->getYear(),
                 Title::FIELD_TYPE => $titleData->type->value,
                 Title::FIELD_STATUS => $titleData->status->value,
+                Title::FIELD_FORMAT => $titleData->format?->value,
+                Title::FIELD_EPISODES => $titleData->episodes,
+                Title::FIELD_AGE_RATING => $titleData->ageRating?->value,
+                Title::FIELD_IS_ADULT => $titleData->isAdult,
+                Title::FIELD_PROVIDER_DATA => $this->providerDataJson($titleData->providerData),
                 Title::FIELD_POSTER_KEY => $titleData->posterKey,
                 Title::FIELD_POSTER_THUMB_KEY => $titleData->posterThumbKey,
                 Title::FIELD_BANNER_KEY => $titleData->bannerKey,
@@ -118,6 +133,33 @@ class TitleBulkWriter
         return $rows;
     }
 
+    /**
+     * @throws JsonException
+     */
+    private function providerDataJson(?ProviderData $providerData): string
+    {
+        $data = $providerData === null ? [] : [
+            $providerData->getSource() => [
+                'score' => $providerData->getScore(),
+                'number_of_ratings' => $providerData->getNumberOfRatings(),
+                'updated_at' => $providerData->getUpdatedAt()?->setTimezone(new DateTimeZone('UTC'))->format(self::UTC_FORMAT),
+            ],
+        ];
+
+        return json_encode((object) $data, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+    }
+
+    private function mergeProviderData(): Expression
+    {
+        $grammar = DB::connection()->getQueryGrammar();
+        $stored = $grammar->wrap(Title::TABLE_NAME.'.'.Title::FIELD_PROVIDER_DATA);
+        $incoming = $grammar->wrap('excluded.'.Title::FIELD_PROVIDER_DATA);
+
+        return DB::raw(DB::connection()->getDriverName() === 'pgsql'
+            ? "$stored || $incoming"
+            : "json_patch($stored, $incoming)");
+    }
+
     private function preserveAdminValue(string $column): Expression
     {
         $grammar = DB::connection()->getQueryGrammar();
@@ -129,6 +171,20 @@ class TitleBulkWriter
         $process = TitleUpdatedBy::PROCESS->value;
 
         return DB::raw("CASE WHEN $storedAuthor = '$admin' AND $incomingAuthor = '$process' THEN $stored ELSE $incoming END");
+    }
+
+    private function preserveAgeRestriction(string $column): Expression
+    {
+        $grammar = DB::connection()->getQueryGrammar();
+        $stored = $grammar->wrap(Title::TABLE_NAME.'.'.$column);
+        $incoming = $grammar->wrap('excluded.'.$column);
+        $incomingAgeRating = $grammar->wrap('excluded.'.Title::FIELD_AGE_RATING);
+        $storedAuthor = $grammar->wrap(Title::TABLE_NAME.'.'.Title::FIELD_UPDATED_BY);
+        $incomingAuthor = $grammar->wrap('excluded.'.Title::FIELD_UPDATED_BY);
+        $admin = TitleUpdatedBy::ADMIN->value;
+        $process = TitleUpdatedBy::PROCESS->value;
+
+        return DB::raw("CASE WHEN $incomingAuthor = '$process' AND ($storedAuthor = '$admin' OR $incomingAgeRating IS NULL) THEN $stored ELSE $incoming END");
     }
 
     private function preserveOnImport(string $column): Expression

@@ -54,6 +54,11 @@ final class InvalidCatalogValueException extends InvalidArgumentException
         return new self(sprintf('Rating count must be >= 0, got %d.', $count));
     }
 
+    public static function emptyProviderSource(): self
+    {
+        return new self('Provider data source must not be empty.');
+    }
+
     public static function emptyAttributeValue(): self
     {
         return new self('Attribute value must contain exactly one typed value.');

@@ -108,6 +108,24 @@ final class ProviderTitleNormalizerTest extends TestCase
         self::assertNull($this->normalizer()->normalizeDescription('  [b][/b]  '));
     }
 
+    #[Test]
+    #[DataProvider('episodes')]
+    public function it_treats_an_implausible_number_of_episodes_as_unknown(?int $episodes, ?int $expected): void
+    {
+        self::assertSame($expected, $this->normalizer()->normalizeEpisodes($episodes));
+    }
+
+    public static function episodes(): array
+    {
+        return [
+            'null' => [null, null],
+            'zero' => [0, null],
+            'one' => [1, 1],
+            'limit' => [10000, 10000],
+            'above the limit' => [10001, null],
+        ];
+    }
+
 
     private function normalizer(int $max = 1000): ProviderTitleNormalizer
     {

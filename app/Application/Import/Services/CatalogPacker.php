@@ -268,6 +268,11 @@ final readonly class CatalogPacker
             bannerSourceHash: null,
             isIncomplete: $title->isIncomplete,
             updatedBy: TitleUpdatedBy::PROCESS,
+            format: $title->format,
+            episodes: $title->episodes,
+            ageRating: $title->ageRating,
+            isAdult: $title->isAdult,
+            providerData: $title->providerData,
         );
     }
 

@@ -21,11 +21,14 @@ use App\Application\Import\Services\CatalogPacker;
 use App\Application\Import\Services\ImportAttributeRegistry;
 use App\Application\Import\Services\ProviderTitleToCandidateMapper;
 use App\Domain\Catalog\Enums\AttributeDefinition\AttributeValueType;
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
+use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\Enums\Title\TitleUpdatedBy;
 use App\Domain\Catalog\ValueObjects\Shared\LocalizedText;
 use App\Domain\Catalog\ValueObjects\Title\Duration;
+use App\Domain\Catalog\ValueObjects\Title\ProviderData;
 use App\Domain\Catalog\ValueObjects\Title\ReleaseYear;
 use App\Domain\Catalog\ValueObjects\Title\TitleCanonicalKey;
 use App\Domain\Catalog\ValueObjects\Title\TitleUuid;
@@ -42,12 +45,14 @@ use App\Infrastructure\Persistence\Eloquent\Models\Catalog\Title;
 use App\Infrastructure\Persistence\Eloquent\Models\Catalog\TitleAttribute;
 use App\Infrastructure\Providers\Shikimori\Mappers\ShikimoriTitleMapper;
 use Database\Seeders\AttributeDefinitionSeeder;
+use DateTimeImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 use RuntimeException;
 use Tests\Support\CreatesCatalogSchema;
 use Tests\Support\ProviderRecords;
@@ -156,6 +161,167 @@ final class CatalogBulkWriterTest extends TestCase
         $migration->down();
         self::assertFalse(Schema::hasColumn('titles', 'last_synced_at'));
         $this->assertDatabaseCount('titles', 1);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_inserts_and_updates_the_catalog_fields(): void
+    {
+        $this->writeCatalogFields([
+            'format' => TitleFormat::TV,
+            'episodes' => 12,
+            'ageRating' => AgeRating::SIXTEEN,
+            'providerData' => ProviderData::create('shikimori', 8.0, 100, new DateTimeImmutable('2026-10-01T12:00:00+03:00')),
+        ]);
+
+        $title = Title::query()->firstOrFail();
+        self::assertSame(TitleFormat::TV, $title->format);
+        self::assertSame(12, $title->episodes);
+        self::assertSame(AgeRating::SIXTEEN, $title->age_rating);
+        self::assertFalse($title->is_adult);
+        self::assertEquals(['shikimori' => ['score' => 8.0, 'number_of_ratings' => 100, 'updated_at' => '2026-10-01T09:00:00Z']], $title->provider_data);
+
+        $this->writeCatalogFields([
+            'format' => TitleFormat::ONA,
+            'episodes' => null,
+            'ageRating' => AgeRating::EIGHTEEN,
+            'isAdult' => true,
+        ]);
+
+        $title = Title::query()->firstOrFail();
+        self::assertSame(TitleFormat::ONA, $title->format);
+        self::assertNull($title->episodes);
+        self::assertSame(AgeRating::EIGHTEEN, $title->age_rating);
+        self::assertTrue($title->is_adult);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_keeps_admin_age_restrictions_and_refreshes_the_other_catalog_fields(): void
+    {
+        $this->writeCatalogFields([
+            'episodes' => 12,
+            'ageRating' => AgeRating::EIGHTEEN,
+            'isAdult' => true,
+            'updatedBy' => TitleUpdatedBy::ADMIN,
+        ]);
+
+        $this->writeCatalogFields([
+            'format' => TitleFormat::TV,
+            'episodes' => 24,
+            'ageRating' => AgeRating::SIX,
+            'isAdult' => false,
+            'providerData' => ProviderData::create('shikimori', 8.5, 200, null),
+        ]);
+
+        $title = Title::query()->firstOrFail();
+        self::assertSame(AgeRating::EIGHTEEN, $title->age_rating);
+        self::assertTrue($title->is_adult);
+        self::assertSame(TitleFormat::TV, $title->format);
+        self::assertSame(24, $title->episodes);
+        self::assertSame(200, $title->provider_data['shikimori']['number_of_ratings']);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_keeps_the_age_restriction_when_an_import_has_no_age_rating(): void
+    {
+        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isAdult' => true]);
+
+        $this->writeCatalogFields(['ageRating' => null, 'isAdult' => false]);
+
+        $this->assertAgeRestriction(AgeRating::EIGHTEEN, true);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_replaces_the_age_restriction_when_an_import_has_a_known_age_rating(): void
+    {
+        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isAdult' => true]);
+
+        $this->writeCatalogFields(['ageRating' => AgeRating::SIXTEEN, 'isAdult' => false]);
+
+        $this->assertAgeRestriction(AgeRating::SIXTEEN, false);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_keeps_the_age_restriction_when_another_provider_has_no_age_rating(): void
+    {
+        $this->writeCatalogFields([
+            'ageRating' => AgeRating::EIGHTEEN,
+            'isAdult' => true,
+            'providerData' => ProviderData::create('shikimori', 8.0, 100, null),
+        ]);
+
+        $this->writeCatalogFields(['providerData' => ProviderData::create('tmdb', 7.1, 50, null)]);
+
+        $this->assertAgeRestriction(AgeRating::EIGHTEEN, true);
+        self::assertEqualsCanonicalizing(['shikimori', 'tmdb'], array_keys(Title::query()->firstOrFail()->provider_data));
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_lets_an_admin_reset_the_age_restriction(): void
+    {
+        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isAdult' => true]);
+
+        $this->writeCatalogFields(['ageRating' => null, 'isAdult' => false, 'updatedBy' => TitleUpdatedBy::ADMIN]);
+
+        $this->assertAgeRestriction(null, false);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_merges_provider_data_by_provider_without_touching_the_platform_rating(): void
+    {
+        $this->writeCatalogFields(['providerData' => ProviderData::create('shikimori', 8.0, 100, null)]);
+        DB::table(Title::TABLE_NAME)->update([Title::FIELD_RATING_AVG => 7.5, Title::FIELD_RATING_COUNT => 3]);
+
+        $this->writeCatalogFields(['providerData' => ProviderData::create('tmdb', 7.1, 50, null)]);
+        $this->writeCatalogFields(['providerData' => ProviderData::create('shikimori', 9.25, 120, null)]);
+        $this->writeCatalogFields([]);
+
+        $title = Title::query()->firstOrFail();
+        self::assertEqualsCanonicalizing(['shikimori', 'tmdb'], array_keys($title->provider_data));
+        self::assertSame([9.25, 120], [$title->provider_data['shikimori']['score'], $title->provider_data['shikimori']['number_of_ratings']]);
+        self::assertSame([7.1, 50], [$title->provider_data['tmdb']['score'], $title->provider_data['tmdb']['number_of_ratings']]);
+        self::assertSame(7.5, $title->rating_avg);
+        self::assertSame(3, (int) $title->rating_count);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_clears_a_provider_score_that_became_unknown(): void
+    {
+        $this->writeCatalogFields(['providerData' => ProviderData::create('shikimori', 8.0, 100, null)]);
+        $this->writeCatalogFields(['providerData' => ProviderData::create('shikimori', null, 101, null)]);
+
+        $rating = Title::query()->firstOrFail()->provider_data['shikimori'];
+        self::assertNull($rating['score'] ?? null);
+        self::assertSame(101, $rating['number_of_ratings']);
+    }
+
+    #[Test]
+    #[Group('catalog_import')]
+    public function it_adds_empty_catalog_fields_to_existing_titles_and_rolls_them_back(): void
+    {
+        $columns = ['format', 'episodes', 'age_rating', 'is_adult', 'provider_data'];
+        $migration = require database_path('migrations/2026_12_30_000001_add_catalog_fields_to_titles.php');
+        $this->writeCatalogFields([]);
+
+        $migration->down();
+        foreach ($columns as $column) {
+            self::assertFalse(Schema::hasColumn(Title::TABLE_NAME, $column));
+        }
+
+        $migration->up();
+        $title = Title::query()->firstOrFail();
+        self::assertNull($title->format);
+        self::assertNull($title->episodes);
+        self::assertNull($title->age_rating);
+        self::assertFalse($title->is_adult);
+        self::assertSame([], $title->provider_data);
     }
 
     #[Test]
@@ -771,7 +937,7 @@ final class CatalogBulkWriterTest extends TestCase
     public function it_saves_the_provider_fixture_through_evaluation_resolution_and_packing(): void
     {
         $this->seed(AttributeDefinitionSeeder::class);
-        $rawMapper = new ShikimoriTitleMapper;
+        $rawMapper = new ShikimoriTitleMapper(new NullLogger);
         $mapper = app(ProviderTitleToCandidateMapper::class);
         $evaluator = app(TitleCandidateEvaluator::class);
         $candidates = [];
@@ -927,6 +1093,21 @@ final class CatalogBulkWriterTest extends TestCase
                 ),
             ],
         );
+    }
+
+    private function writeCatalogFields(array $fields): void
+    {
+        $data = $this->createTitleData(TitleUuid::createFromString(self::TITLE_UUID));
+
+        $this->writer->write(new PreparedCatalogDto(titles: [new TitleData(...array_replace(get_object_vars($data), $fields))]));
+    }
+
+    private function assertAgeRestriction(?AgeRating $ageRating, bool $isAdult): void
+    {
+        $title = Title::query()->firstOrFail();
+
+        self::assertSame($ageRating, $title->age_rating);
+        self::assertSame($isAdult, $title->is_adult);
     }
 
     private function createTitleData(

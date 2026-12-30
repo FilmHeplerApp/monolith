@@ -2,7 +2,9 @@
 
 namespace Database\Factories;
 
+use App\Domain\Catalog\Enums\Title\AgeRating;
 use App\Domain\Catalog\Enums\Title\TitleContentType;
+use App\Domain\Catalog\Enums\Title\TitleFormat;
 use App\Domain\Catalog\Enums\Title\TitleStatus;
 use App\Domain\Catalog\Enums\Title\TitleUpdatedBy;
 use App\Infrastructure\Persistence\Eloquent\Models\Catalog\Title;
@@ -33,6 +35,17 @@ class TitleFactory extends Factory
             Title::FIELD_RELEASE_YEAR => fake()->numberBetween(self::MIN_RELEASE_YEAR, self::MAX_RELEASE_YEAR),
             Title::FIELD_TYPE => fake()->randomElement(TitleContentType::cases()),
             Title::FIELD_STATUS => fake()->randomElement(TitleStatus::cases()),
+            Title::FIELD_FORMAT => fake()->randomElement(TitleFormat::cases()),
+            Title::FIELD_EPISODES => fake()->numberBetween(1, 100),
+            Title::FIELD_AGE_RATING => fake()->randomElement(AgeRating::cases()),
+            Title::FIELD_IS_ADULT => false,
+            Title::FIELD_PROVIDER_DATA => [
+                'shikimori' => [
+                    'score' => fake()->randomFloat(2, 0, 10),
+                    'number_of_ratings' => fake()->numberBetween(0, 200000),
+                    'updated_at' => '2026-10-01T09:00:00Z',
+                ],
+            ],
             Title::FIELD_POSTER_KEY => null,
             Title::FIELD_POSTER_THUMB_KEY => null,
             Title::FIELD_BANNER_KEY => null,
