@@ -21,7 +21,7 @@ use Psr\Log\LoggerInterface;
 
 final class ShikimoriTitleMapper implements ProviderTitleMapperContract
 {
-    private const string ADULT_RATING = 'rx';
+    private const string EXPLICIT_RATING = 'rx';
     private const string UNRATED = 'none';
     private const array AGE_RATINGS = [
         'g' => AgeRating::ZERO,
@@ -29,7 +29,7 @@ final class ShikimoriTitleMapper implements ProviderTitleMapperContract
         'pg_13' => AgeRating::TWELVE,
         'r' => AgeRating::SIXTEEN,
         'r_plus' => AgeRating::EIGHTEEN,
-        self::ADULT_RATING => AgeRating::EIGHTEEN,
+        self::EXPLICIT_RATING => AgeRating::EIGHTEEN,
     ];
 
 
@@ -79,7 +79,7 @@ final class ShikimoriTitleMapper implements ProviderTitleMapperContract
             ],
             episodes: $this->mapEpisodes($row['episodes'] ?? null),
             ageRating: $this->mapAgeRating($rating),
-            isAdult: $rating === self::ADULT_RATING,
+            isSexuallyExplicit: $rating === self::EXPLICIT_RATING,
             providerUpdatedAt: $this->mapUpdatedAt($row['updatedAt'] ?? null),
         );
     }

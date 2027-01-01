@@ -30,7 +30,7 @@ final readonly class ProviderTitle
         public array              $attributes = [],
         public ?int               $episodes = null,
         public ?AgeRating         $ageRating = null,
-        public bool               $isAdult = false,
+        public bool               $isSexuallyExplicit = false,
         public ?DateTimeImmutable $providerUpdatedAt = null,
     ) {
         foreach ($attributes as $attribute) {

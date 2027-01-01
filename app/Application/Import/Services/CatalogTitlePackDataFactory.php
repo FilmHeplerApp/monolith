@@ -45,7 +45,7 @@ final readonly class CatalogTitlePackDataFactory
             format: $candidate->format,
             episodes: $candidate->episodes,
             ageRating: $candidate->ageRating,
-            isAdult: $candidate->isAdult,
+            isSexuallyExplicit: $candidate->isSexuallyExplicit,
             providerData: ProviderData::create(
                 source: $candidate->source,
                 score: $candidate->providerScore,

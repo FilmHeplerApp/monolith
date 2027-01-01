@@ -66,7 +66,7 @@ final class CatalogTitlePackDataFactoryTest extends TestCase
             'format' => TitleFormat::TV,
             'episodes' => 26,
             'ageRating' => AgeRating::EIGHTEEN,
-            'isAdult' => true,
+            'isSexuallyExplicit' => true,
             'providerUpdatedAt' => $updatedAt,
         ]));
 
@@ -75,7 +75,7 @@ final class CatalogTitlePackDataFactoryTest extends TestCase
         self::assertSame(TitleFormat::TV, $packData->format);
         self::assertSame(26, $packData->episodes);
         self::assertSame(AgeRating::EIGHTEEN, $packData->ageRating);
-        self::assertTrue($packData->isAdult);
+        self::assertTrue($packData->isSexuallyExplicit);
         self::assertSame('shikimori', $packData->providerData?->getSource());
         self::assertSame(8.75, $packData->providerData->getScore());
         self::assertSame(100, $packData->providerData->getNumberOfRatings());

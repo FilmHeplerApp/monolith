@@ -271,7 +271,7 @@ final readonly class CatalogPacker
             format: $title->format,
             episodes: $title->episodes,
             ageRating: $title->ageRating,
-            isAdult: $title->isAdult,
+            isSexuallyExplicit: $title->isSexuallyExplicit,
             providerData: $title->providerData,
         );
     }

@@ -232,12 +232,12 @@ final class ShikimoriTitleMapperTest extends TestCase
 
     #[Test]
     #[DataProvider('ageRatings')]
-    public function it_maps_the_age_rating(mixed $rating, ?AgeRating $ageRating, bool $isAdult): void
+    public function it_maps_the_age_rating(mixed $rating, ?AgeRating $ageRating, bool $isSexuallyExplicit): void
     {
         $title = $this->map(['rating' => $rating]);
 
         self::assertSame($ageRating, $title->ageRating);
-        self::assertSame($isAdult, $title->isAdult);
+        self::assertSame($isSexuallyExplicit, $title->isSexuallyExplicit);
     }
 
     public static function ageRatings(): array

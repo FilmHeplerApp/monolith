@@ -29,7 +29,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property TitleFormat|null $format
  * @property int|null $episodes
  * @property AgeRating|null $age_rating
- * @property bool $is_adult
+ * @property bool $is_sexually_explicit
+ * @property bool $is_blocked
+ * @property AgeRating|null $admin_age_rating
  * @property array<string, array{score: float|null, number_of_ratings: int|null, updated_at: string|null}> $provider_data
  * @property string|null $poster_key
  * @property string|null $poster_thumb_key
@@ -70,7 +72,9 @@ class Title extends Model
     public const string FIELD_FORMAT = 'format';
     public const string FIELD_EPISODES = 'episodes';
     public const string FIELD_AGE_RATING = 'age_rating';
-    public const string FIELD_IS_ADULT = 'is_adult';
+    public const string FIELD_IS_SEXUALLY_EXPLICIT = 'is_sexually_explicit';
+    public const string FIELD_IS_BLOCKED = 'is_blocked';
+    public const string FIELD_ADMIN_AGE_RATING = 'admin_age_rating';
     public const string FIELD_PROVIDER_DATA = 'provider_data';
     public const string FIELD_POSTER_KEY = 'poster_key';
     public const string FIELD_POSTER_THUMB_KEY = 'poster_thumb_key';
@@ -103,7 +107,9 @@ class Title extends Model
         self::FIELD_FORMAT,
         self::FIELD_EPISODES,
         self::FIELD_AGE_RATING,
-        self::FIELD_IS_ADULT,
+        self::FIELD_IS_SEXUALLY_EXPLICIT,
+        self::FIELD_IS_BLOCKED,
+        self::FIELD_ADMIN_AGE_RATING,
         self::FIELD_PROVIDER_DATA,
         self::FIELD_POSTER_KEY,
         self::FIELD_POSTER_THUMB_KEY,
@@ -135,7 +141,9 @@ class Title extends Model
             self::FIELD_FORMAT => TitleFormat::class,
             self::FIELD_EPISODES => 'integer',
             self::FIELD_AGE_RATING => AgeRating::class,
-            self::FIELD_IS_ADULT => 'boolean',
+            self::FIELD_IS_SEXUALLY_EXPLICIT => 'boolean',
+            self::FIELD_IS_BLOCKED => 'boolean',
+            self::FIELD_ADMIN_AGE_RATING => AgeRating::class,
             self::FIELD_PROVIDER_DATA => 'array',
             self::FIELD_EMBEDDING => 'array',
             self::FIELD_RATING_AVG => 'float',

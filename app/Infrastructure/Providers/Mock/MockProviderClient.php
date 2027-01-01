@@ -216,7 +216,7 @@ final class MockProviderClient implements ProviderClientContract
                 ratingCount: null,
                 status: 'announced',
                 ageRating: AgeRating::EIGHTEEN,
-                isAdult: true,
+                isSexuallyExplicit: true,
             ),
             self::fixture(
                 externalId: '999999',
@@ -304,7 +304,7 @@ final class MockProviderClient implements ProviderClientContract
         string             $status = 'released',
         ?int               $episodes = null,
         ?AgeRating         $ageRating = null,
-        bool               $isAdult = false,
+        bool               $isSexuallyExplicit = false,
         ?DateTimeImmutable $updatedAt = null,
     ): ProviderTitleRecord {
         return new ProviderTitleRecord(
@@ -323,7 +323,7 @@ final class MockProviderClient implements ProviderClientContract
                 'ratingCount' => $ratingCount,
                 'episodes' => $episodes,
                 'ageRating' => $ageRating,
-                'isAdult' => $isAdult,
+                'isSexuallyExplicit' => $isSexuallyExplicit,
                 'providerUpdatedAt' => $updatedAt,
                 'attributes' => [
                     ...self::attributes('genres', ...$genres),

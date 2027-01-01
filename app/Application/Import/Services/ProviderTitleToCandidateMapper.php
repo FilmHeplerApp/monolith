@@ -79,7 +79,7 @@ final readonly class ProviderTitleToCandidateMapper
             format: $title->format,
             episodes: $this->normalizer->normalizeEpisodes($title->episodes),
             ageRating: $title->ageRating,
-            isAdult: $title->isAdult,
+            isSexuallyExplicit: $title->isSexuallyExplicit,
             providerUpdatedAt: $title->providerUpdatedAt,
         );
     }
