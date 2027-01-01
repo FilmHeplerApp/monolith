@@ -58,6 +58,18 @@ final class TitleAccessCheckerTest extends RestrictionsTestCase
     }
 
     #[Test]
+    public function a_blocked_title_looks_missing_even_when_the_age_rule_has_a_lower_priority(): void
+    {
+        RestrictionRule::query()->whereKey('age_rating')->update([RestrictionRule::FIELD_PRIORITY => 5]);
+        $child = $this->authenticated($this->createUser(), '2014-01-01');
+        $title = $this->createTitle([Title::FIELD_AGE_RATING => 18, Title::FIELD_IS_BLOCKED => true]);
+
+        $this->expectException(TitleNotFoundException::class);
+
+        $this->app->make(TitleAccessCheckerContract::class)->assertCanView($child, $title->id);
+    }
+
+    #[Test]
     public function a_missing_title_is_not_found(): void
     {
         $this->actingAsUser();

@@ -13,7 +13,6 @@ use Psr\Log\LoggerInterface;
 final readonly class ActiveRestrictionRulesFactory
 {
     private const int DEFAULT_PRIORITY = 100;
-    private const int BLOCKED_TITLE_DEFAULT_PRIORITY = PHP_INT_MIN;
 
 
     public function __construct(
@@ -24,12 +23,7 @@ final readonly class ActiveRestrictionRulesFactory
 
     public function create(): ActiveRestrictionRules
     {
-        $priorities = array_map(
-            static fn (RestrictionRuleContract $rule): int => $rule->code() === BlockedTitleRule::CODE
-                ? self::BLOCKED_TITLE_DEFAULT_PRIORITY
-                : self::DEFAULT_PRIORITY,
-            $this->registry->all(),
-        );
+        $priorities = array_map(static fn (): int => self::DEFAULT_PRIORITY, $this->registry->all());
 
         foreach ($this->states->all() as $state) {
             if (!$this->registry->has($state->code)) {
@@ -45,6 +39,10 @@ final readonly class ActiveRestrictionRulesFactory
             }
 
             $priorities[$state->code] = $state->priority;
+        }
+
+        if (isset($priorities[BlockedTitleRule::CODE])) {
+            $priorities[BlockedTitleRule::CODE] = PHP_INT_MIN;
         }
 
         asort($priorities);

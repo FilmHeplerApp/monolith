@@ -101,19 +101,16 @@ final class RestrictionRulesTest extends RestrictionsTestCase
     }
 
     #[Test]
-    #[TestWith(['blocked_title', 9])]
-    #[TestWith(['blocked_title', 11])]
-    #[TestWith(['age_rating', 9])]
-    #[TestWith(['age_rating', 10])]
-    #[TestWith(['explicit_content', 10])]
-    public function no_rule_can_be_checked_before_the_block_rule(string $code, int $priority): void
+    #[TestWith([9])]
+    #[TestWith([11])]
+    public function the_priority_of_the_block_rule_cannot_be_changed(int $priority): void
     {
         $actor = $this->createActor();
         $this->activeCodes();
         $before = $this->app->make(ListRestrictionRulesHandler::class)->handle();
 
         try {
-            $this->update($code, $actor, isActive: true, priority: $priority);
+            $this->update('blocked_title', $actor, isActive: true, priority: $priority);
             self::fail('The priority must be rejected.');
         } catch (RestrictionRulePriorityNotAllowedException) {
             self::assertEquals($before, $this->app->make(ListRestrictionRulesHandler::class)->handle());
@@ -121,6 +118,39 @@ final class RestrictionRulesTest extends RestrictionsTestCase
 
         self::assertSame([], $this->auditEntries());
         self::assertTrue(Cache::has(CachedRestrictionRuleStateRepository::CACHE_KEY));
+    }
+
+    #[Test]
+    #[TestWith(['age_rating', 30, 0, ['blocked_title', 'age_rating', 'explicit_content']])]
+    #[TestWith(['age_rating', 30, 10, ['blocked_title', 'age_rating', 'explicit_content']])]
+    #[TestWith(['explicit_content', 20, 0, ['blocked_title', 'explicit_content', 'age_rating']])]
+    #[TestWith(['explicit_content', 20, 10, ['blocked_title', 'explicit_content', 'age_rating']])]
+    public function another_rule_can_have_any_priority_and_the_block_rule_stays_first(
+        string $code,
+        int    $oldPriority,
+        int    $priority,
+        array  $activeCodes,
+    ): void {
+        $actor = $this->createActor();
+        $this->activeCodes();
+
+        self::assertSame($priority, $this->update($code, $actor, priority: $priority)->priority);
+
+        self::assertSame($activeCodes, $this->activeCodes());
+        self::assertEquals([['restriction_rule.updated', 'restriction_rules.'.$code, [
+            'before' => ['is_active' => true, 'priority' => $oldPriority],
+            'after' => ['is_active' => true, 'priority' => $priority],
+        ]]], $this->auditEntries());
+    }
+
+    #[Test]
+    public function a_priority_can_be_changed_without_the_row_of_the_block_rule(): void
+    {
+        RestrictionRule::query()->whereKey('blocked_title')->delete();
+
+        self::assertSame(5, $this->update('age_rating', $this->createActor(), priority: 5)->priority);
+
+        self::assertSame(['blocked_title', 'age_rating', 'explicit_content'], $this->activeCodes());
     }
 
     #[Test]

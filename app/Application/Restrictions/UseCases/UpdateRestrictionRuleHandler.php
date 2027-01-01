@@ -49,8 +49,8 @@ final readonly class UpdateRestrictionRuleHandler
                 throw new RestrictionConfirmationRequiredException($code);
             }
 
-            if ($newPriority !== $rule->priority) {
-                $this->assertPriorityAllowed($code, $newPriority);
+            if ($code === BlockedTitleRule::CODE && $newPriority !== $rule->priority) {
+                throw new RestrictionRulePriorityNotAllowedException($code, $newPriority);
             }
 
             if ($newIsActive !== $rule->isActive || $newPriority !== $rule->priority) {
@@ -68,13 +68,6 @@ final readonly class UpdateRestrictionRuleHandler
         });
     }
 
-
-    private function assertPriorityAllowed(string $code, int $priority): void
-    {
-        if ($code === BlockedTitleRule::CODE || $priority <= $this->rules->lock(BlockedTitleRule::CODE)->priority) {
-            throw new RestrictionRulePriorityNotAllowedException($code, $priority);
-        }
-    }
 
     private function update(
         RestrictionRuleData $rule,

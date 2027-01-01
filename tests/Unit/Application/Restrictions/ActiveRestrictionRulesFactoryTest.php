@@ -55,6 +55,28 @@ final class ActiveRestrictionRulesFactoryTest extends TestCase
     }
 
     #[Test]
+    public function the_block_rule_comes_first_whatever_priority_its_row_has(): void
+    {
+        self::assertSame(['blocked_title', 'explicit_content', 'age_rating'], $this->activeCodes(
+            [
+                new RestrictionRuleState('blocked_title', true, 200),
+                new RestrictionRuleState('explicit_content', true, 0),
+                new RestrictionRuleState('age_rating', true, 30),
+            ],
+            codes: ['age_rating', 'blocked_title', 'explicit_content'],
+        ));
+    }
+
+    #[Test]
+    public function the_disabled_block_rule_is_left_out(): void
+    {
+        self::assertSame(['age_rating', 'explicit_content'], $this->activeCodes(
+            [new RestrictionRuleState('blocked_title', false, 10)],
+            codes: ['age_rating', 'blocked_title', 'explicit_content'],
+        ));
+    }
+
+    #[Test]
     public function a_row_without_a_handler_is_ignored_with_a_warning(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
