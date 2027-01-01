@@ -59,6 +59,8 @@ trait CreatesCatalogSchema
             $table->timestamps();
         });
         (require database_path('migrations/2026_12_30_000001_add_catalog_fields_to_titles.php'))->up();
+        (require database_path('migrations/2026_12_30_000002_add_restriction_columns_to_titles.php'))->up();
+        (require database_path('migrations/2026_12_30_000003_rename_is_adult_to_is_sexually_explicit_in_titles.php'))->up();
 
         Schema::create(AttributeOption::TABLE_NAME, function (Blueprint $table): void {
             $table->id();

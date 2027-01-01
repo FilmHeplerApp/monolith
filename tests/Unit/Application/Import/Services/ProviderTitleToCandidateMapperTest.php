@@ -52,7 +52,7 @@ final class ProviderTitleToCandidateMapperTest extends TestCase
         $title = new ProviderTitle(...array_replace(get_object_vars($this->title()), [
             'episodes' => 64,
             'ageRating' => AgeRating::EIGHTEEN,
-            'isAdult' => true,
+            'isSexuallyExplicit' => true,
             'providerUpdatedAt' => $updatedAt,
         ]));
 
@@ -60,7 +60,7 @@ final class ProviderTitleToCandidateMapperTest extends TestCase
 
         self::assertSame(64, $candidate->episodes);
         self::assertSame(AgeRating::EIGHTEEN, $candidate->ageRating);
-        self::assertTrue($candidate->isAdult);
+        self::assertTrue($candidate->isSexuallyExplicit);
         self::assertSame($updatedAt, $candidate->providerUpdatedAt);
     }
 

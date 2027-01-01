@@ -227,7 +227,7 @@ final class MockProviderClientTest extends TestCase
         string     $externalId,
         ?int       $episodes,
         ?AgeRating $ageRating,
-        bool       $isAdult,
+        bool       $isSexuallyExplicit,
         ?string    $updatedAt,
     ): void {
         $record = new MockProviderClient()->fetchTitleByExternalId($externalId);
@@ -237,7 +237,7 @@ final class MockProviderClientTest extends TestCase
 
         self::assertSame($episodes, $title->episodes);
         self::assertSame($ageRating, $title->ageRating);
-        self::assertSame($isAdult, $title->isAdult);
+        self::assertSame($isSexuallyExplicit, $title->isSexuallyExplicit);
         self::assertSame($updatedAt, $title->providerUpdatedAt?->format('Y-m-d H:i:s'));
     }
 
@@ -245,7 +245,7 @@ final class MockProviderClientTest extends TestCase
     {
         return [
             'known fields' => ['5114', 64, AgeRating::SIXTEEN, false, '2026-10-01 09:00:00'],
-            'adult title' => ['58567', null, AgeRating::EIGHTEEN, true, null],
+            'explicit title' => ['58567', null, AgeRating::EIGHTEEN, true, null],
             'unknown fields' => ['48926', null, null, false, null],
         ];
     }

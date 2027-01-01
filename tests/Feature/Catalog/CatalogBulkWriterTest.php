@@ -178,21 +178,21 @@ final class CatalogBulkWriterTest extends TestCase
         self::assertSame(TitleFormat::TV, $title->format);
         self::assertSame(12, $title->episodes);
         self::assertSame(AgeRating::SIXTEEN, $title->age_rating);
-        self::assertFalse($title->is_adult);
+        self::assertFalse($title->is_sexually_explicit);
         self::assertEquals(['shikimori' => ['score' => 8.0, 'number_of_ratings' => 100, 'updated_at' => '2026-10-01T09:00:00Z']], $title->provider_data);
 
         $this->writeCatalogFields([
             'format' => TitleFormat::ONA,
             'episodes' => null,
             'ageRating' => AgeRating::EIGHTEEN,
-            'isAdult' => true,
+            'isSexuallyExplicit' => true,
         ]);
 
         $title = Title::query()->firstOrFail();
         self::assertSame(TitleFormat::ONA, $title->format);
         self::assertNull($title->episodes);
         self::assertSame(AgeRating::EIGHTEEN, $title->age_rating);
-        self::assertTrue($title->is_adult);
+        self::assertTrue($title->is_sexually_explicit);
     }
 
     #[Test]
@@ -202,7 +202,7 @@ final class CatalogBulkWriterTest extends TestCase
         $this->writeCatalogFields([
             'episodes' => 12,
             'ageRating' => AgeRating::EIGHTEEN,
-            'isAdult' => true,
+            'isSexuallyExplicit' => true,
             'updatedBy' => TitleUpdatedBy::ADMIN,
         ]);
 
@@ -210,13 +210,13 @@ final class CatalogBulkWriterTest extends TestCase
             'format' => TitleFormat::TV,
             'episodes' => 24,
             'ageRating' => AgeRating::SIX,
-            'isAdult' => false,
+            'isSexuallyExplicit' => false,
             'providerData' => ProviderData::create('shikimori', 8.5, 200, null),
         ]);
 
         $title = Title::query()->firstOrFail();
         self::assertSame(AgeRating::EIGHTEEN, $title->age_rating);
-        self::assertTrue($title->is_adult);
+        self::assertTrue($title->is_sexually_explicit);
         self::assertSame(TitleFormat::TV, $title->format);
         self::assertSame(24, $title->episodes);
         self::assertSame(200, $title->provider_data['shikimori']['number_of_ratings']);
@@ -226,9 +226,9 @@ final class CatalogBulkWriterTest extends TestCase
     #[Group('catalog_import')]
     public function it_keeps_the_age_restriction_when_an_import_has_no_age_rating(): void
     {
-        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isAdult' => true]);
+        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isSexuallyExplicit' => true]);
 
-        $this->writeCatalogFields(['ageRating' => null, 'isAdult' => false]);
+        $this->writeCatalogFields(['ageRating' => null, 'isSexuallyExplicit' => false]);
 
         $this->assertAgeRestriction(AgeRating::EIGHTEEN, true);
     }
@@ -237,9 +237,9 @@ final class CatalogBulkWriterTest extends TestCase
     #[Group('catalog_import')]
     public function it_replaces_the_age_restriction_when_an_import_has_a_known_age_rating(): void
     {
-        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isAdult' => true]);
+        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isSexuallyExplicit' => true]);
 
-        $this->writeCatalogFields(['ageRating' => AgeRating::SIXTEEN, 'isAdult' => false]);
+        $this->writeCatalogFields(['ageRating' => AgeRating::SIXTEEN, 'isSexuallyExplicit' => false]);
 
         $this->assertAgeRestriction(AgeRating::SIXTEEN, false);
     }
@@ -250,7 +250,7 @@ final class CatalogBulkWriterTest extends TestCase
     {
         $this->writeCatalogFields([
             'ageRating' => AgeRating::EIGHTEEN,
-            'isAdult' => true,
+            'isSexuallyExplicit' => true,
             'providerData' => ProviderData::create('shikimori', 8.0, 100, null),
         ]);
 
@@ -264,9 +264,9 @@ final class CatalogBulkWriterTest extends TestCase
     #[Group('catalog_import')]
     public function it_lets_an_admin_reset_the_age_restriction(): void
     {
-        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isAdult' => true]);
+        $this->writeCatalogFields(['ageRating' => AgeRating::EIGHTEEN, 'isSexuallyExplicit' => true]);
 
-        $this->writeCatalogFields(['ageRating' => null, 'isAdult' => false, 'updatedBy' => TitleUpdatedBy::ADMIN]);
+        $this->writeCatalogFields(['ageRating' => null, 'isSexuallyExplicit' => false, 'updatedBy' => TitleUpdatedBy::ADMIN]);
 
         $this->assertAgeRestriction(null, false);
     }
@@ -306,21 +306,24 @@ final class CatalogBulkWriterTest extends TestCase
     #[Group('catalog_import')]
     public function it_adds_empty_catalog_fields_to_existing_titles_and_rolls_them_back(): void
     {
-        $columns = ['format', 'episodes', 'age_rating', 'is_adult', 'provider_data'];
+        $columns = ['format', 'episodes', 'age_rating', 'is_adult', 'is_sexually_explicit', 'provider_data'];
         $migration = require database_path('migrations/2026_12_30_000001_add_catalog_fields_to_titles.php');
+        $renaming = require database_path('migrations/2026_12_30_000003_rename_is_adult_to_is_sexually_explicit_in_titles.php');
         $this->writeCatalogFields([]);
 
+        $renaming->down();
         $migration->down();
         foreach ($columns as $column) {
             self::assertFalse(Schema::hasColumn(Title::TABLE_NAME, $column));
         }
 
         $migration->up();
+        $renaming->up();
         $title = Title::query()->firstOrFail();
         self::assertNull($title->format);
         self::assertNull($title->episodes);
         self::assertNull($title->age_rating);
-        self::assertFalse($title->is_adult);
+        self::assertFalse($title->is_sexually_explicit);
         self::assertSame([], $title->provider_data);
     }
 
@@ -1102,12 +1105,12 @@ final class CatalogBulkWriterTest extends TestCase
         $this->writer->write(new PreparedCatalogDto(titles: [new TitleData(...array_replace(get_object_vars($data), $fields))]));
     }
 
-    private function assertAgeRestriction(?AgeRating $ageRating, bool $isAdult): void
+    private function assertAgeRestriction(?AgeRating $ageRating, bool $isSexuallyExplicit): void
     {
         $title = Title::query()->firstOrFail();
 
         self::assertSame($ageRating, $title->age_rating);
-        self::assertSame($isAdult, $title->is_adult);
+        self::assertSame($isSexuallyExplicit, $title->is_sexually_explicit);
     }
 
     private function createTitleData(

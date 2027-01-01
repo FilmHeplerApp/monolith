@@ -577,7 +577,7 @@ final class CatalogPackerTest extends TestCase
             'format' => TitleFormat::TV,
             'episodes' => 220,
             'ageRating' => AgeRating::EIGHTEEN,
-            'isAdult' => true,
+            'isSexuallyExplicit' => true,
             'providerData' => $providerData,
         ]));
 
@@ -586,7 +586,7 @@ final class CatalogPackerTest extends TestCase
         self::assertSame(TitleFormat::TV, $packed->format);
         self::assertSame(220, $packed->episodes);
         self::assertSame(AgeRating::EIGHTEEN, $packed->ageRating);
-        self::assertTrue($packed->isAdult);
+        self::assertTrue($packed->isSexuallyExplicit);
         self::assertSame($providerData, $packed->providerData);
     }
 

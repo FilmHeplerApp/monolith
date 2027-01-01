@@ -32,4 +32,6 @@ return [
     'profile_invalid_password' => 'The current password is incorrect.',
     'profile_avatar_invalid_dimensions' => 'Invalid image size: each side must be :min_side to :max_side pixels, :max_megapixels MP at most.',
     'profile_avatar_unprocessable' => 'The image could not be processed.',
+    'title_not_found' => 'The title was not found.',
+    'title_age_restricted' => 'The title is restricted to :min_age+.',
 ];

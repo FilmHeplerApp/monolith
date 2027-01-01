@@ -51,7 +51,7 @@ final readonly class Title
         public ?TitleFormat       $format = null,
         public ?int               $episodes = null,
         public ?AgeRating         $ageRating = null,
-        public bool               $isAdult = false,
+        public bool               $isSexuallyExplicit = false,
         public array              $providerData = [],
     ) {}
 }

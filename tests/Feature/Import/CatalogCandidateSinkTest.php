@@ -340,17 +340,17 @@ final class CatalogCandidateSinkTest extends TestCase
 
     #[Test]
     #[Group('catalog_import')]
-    public function it_saves_the_catalog_fields_of_shikimori_titles_and_keeps_adult_ones(): void
+    public function it_saves_the_catalog_fields_of_shikimori_titles_and_keeps_explicit_ones(): void
     {
         $this->seed(AttributeDefinitionSeeder::class);
         $row = collect(file(base_path('static/Fixtures/Shikimori/animes.ndjson')))
             ->map(static fn (string $line): array => json_decode($line, true, 512, JSON_THROW_ON_ERROR))
             ->firstWhere('name', 'Cowboy Bebop');
-        $adult = array_replace($row, ['id' => '900001', 'malId' => '900001', 'name' => 'Adult title', 'english' => 'Adult title', 'russian' => null, 'rating' => 'rx']);
+        $explicit = array_replace($row, ['id' => '900001', 'malId' => '900001', 'name' => 'Explicit title', 'english' => 'Explicit title', 'russian' => null, 'rating' => 'rx']);
         $directory = sys_get_temp_dir().'/catalog-sink-fields-'.bin2hex(random_bytes(8));
         CommittedShikimoriDump::configure(CommittedShikimoriDump::create(
             $directory,
-            json_encode($row, JSON_THROW_ON_ERROR)."\n".json_encode($adult, JSON_THROW_ON_ERROR)."\n",
+            json_encode($row, JSON_THROW_ON_ERROR)."\n".json_encode($explicit, JSON_THROW_ON_ERROR)."\n",
         ));
 
         try {
@@ -363,7 +363,7 @@ final class CatalogCandidateSinkTest extends TestCase
         self::assertSame(TitleFormat::TV, $title->format);
         self::assertSame($row['episodes'], $title->episodes);
         self::assertSame(AgeRating::EIGHTEEN, $title->age_rating);
-        self::assertFalse($title->is_adult);
+        self::assertFalse($title->is_sexually_explicit);
         self::assertEquals([
             'shikimori' => [
                 'score' => $row['score'],
@@ -372,9 +372,9 @@ final class CatalogCandidateSinkTest extends TestCase
             ],
         ], $title->provider_data);
 
-        $adultTitle = Title::query()->where(Title::FIELD_TITLE_EN, 'Adult title')->firstOrFail();
-        self::assertSame(AgeRating::EIGHTEEN, $adultTitle->age_rating);
-        self::assertTrue($adultTitle->is_adult);
+        $explicitTitle = Title::query()->where(Title::FIELD_TITLE_EN, 'Explicit title')->firstOrFail();
+        self::assertSame(AgeRating::EIGHTEEN, $explicitTitle->age_rating);
+        self::assertTrue($explicitTitle->is_sexually_explicit);
     }
 
     #[Test]

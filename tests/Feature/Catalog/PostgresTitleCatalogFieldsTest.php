@@ -89,7 +89,7 @@ final class PostgresTitleCatalogFieldsTest extends TestCase
     #[Test]
     public function only_a_known_age_rating_or_an_admin_changes_the_age_restriction(): void
     {
-        $this->writeTitle(ageRating: AgeRating::EIGHTEEN, isAdult: true);
+        $this->writeTitle(ageRating: AgeRating::EIGHTEEN, isSexuallyExplicit: true);
 
         $this->writeTitle(providerData: ProviderData::create('tmdb', 7.1, 50, null));
         $this->assertAgeRestriction(AgeRating::EIGHTEEN, true);
@@ -100,7 +100,7 @@ final class PostgresTitleCatalogFieldsTest extends TestCase
         $this->writeTitle(updatedBy: TitleUpdatedBy::ADMIN);
         $this->assertAgeRestriction(null, false);
 
-        $this->writeTitle(ageRating: AgeRating::EIGHTEEN, isAdult: true);
+        $this->writeTitle(ageRating: AgeRating::EIGHTEEN, isSexuallyExplicit: true);
         $this->assertAgeRestriction(null, false);
     }
 
@@ -119,7 +119,7 @@ final class PostgresTitleCatalogFieldsTest extends TestCase
 
     private function writeTitle(
         ?AgeRating     $ageRating = null,
-        bool           $isAdult = false,
+        bool           $isSexuallyExplicit = false,
         ?ProviderData  $providerData = null,
         TitleUpdatedBy $updatedBy = TitleUpdatedBy::PROCESS,
     ): void {
@@ -140,7 +140,7 @@ final class PostgresTitleCatalogFieldsTest extends TestCase
             bannerSourceHash: null,
             updatedBy: $updatedBy,
             ageRating: $ageRating,
-            isAdult: $isAdult,
+            isSexuallyExplicit: $isSexuallyExplicit,
             providerData: $providerData,
         )]));
     }
@@ -150,11 +150,11 @@ final class PostgresTitleCatalogFieldsTest extends TestCase
         return Title::query()->sole();
     }
 
-    private function assertAgeRestriction(?AgeRating $ageRating, bool $isAdult): void
+    private function assertAgeRestriction(?AgeRating $ageRating, bool $isSexuallyExplicit): void
     {
         $title = $this->title();
 
         self::assertSame($ageRating, $title->age_rating);
-        self::assertSame($isAdult, $title->is_adult);
+        self::assertSame($isSexuallyExplicit, $title->is_sexually_explicit);
     }
 }

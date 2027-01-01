@@ -38,7 +38,7 @@ class TitleFactory extends Factory
             Title::FIELD_FORMAT => fake()->randomElement(TitleFormat::cases()),
             Title::FIELD_EPISODES => fake()->numberBetween(1, 100),
             Title::FIELD_AGE_RATING => fake()->randomElement(AgeRating::cases()),
-            Title::FIELD_IS_ADULT => false,
+            Title::FIELD_IS_SEXUALLY_EXPLICIT => false,
             Title::FIELD_PROVIDER_DATA => [
                 'shikimori' => [
                     'score' => fake()->randomFloat(2, 0, 10),
