@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Feature\Restrictions;
 
 use App\Application\Auth\DTOs\AuthenticatedUser;
+use App\Application\Catalog\Exceptions\TitleNotFoundException;
 use App\Application\Restrictions\Contracts\TitleAccessCheckerContract;
+use App\Application\Restrictions\Exceptions\TitleAccessDeniedException;
+use App\Domain\Restrictions\Enums\DenialReason;
 use App\Domain\Users\Entities\User;
 use App\Domain\Users\Enums\User\UserRole;
 use App\Domain\Users\ValueObjects\User\Birthday;
@@ -43,6 +46,18 @@ final class TitleAccessCheckerTest extends RestrictionsTestCase
     }
 
     #[Test]
+    public function a_blocked_title_looks_missing_even_without_the_row_of_the_block_rule(): void
+    {
+        RestrictionRule::query()->whereKey('blocked_title')->delete();
+        $child = $this->authenticated($this->createUser(), '2014-01-01');
+        $title = $this->createTitle([Title::FIELD_AGE_RATING => 18, Title::FIELD_IS_BLOCKED => true]);
+
+        $this->expectException(TitleNotFoundException::class);
+
+        $this->app->make(TitleAccessCheckerContract::class)->assertCanView($child, $title->id);
+    }
+
+    #[Test]
     public function a_missing_title_is_not_found(): void
     {
         $this->actingAsUser();
@@ -57,7 +72,7 @@ final class TitleAccessCheckerTest extends RestrictionsTestCase
 
         $this->assertApiError($this->openTitle($this->createTitle([Title::FIELD_AGE_RATING => 18, Title::FIELD_IS_SEXUALLY_EXPLICIT => true])), 403, 'TITLE_AGE_RESTRICTED')
             ->assertJsonPath('error.details.min_age', 18)
-            ->assertJsonPath('error.message', 'Тайтл доступен с 18 лет.');
+            ->assertJsonPath('error.message', 'Тайтл имеет возрастное ограничение 18+.');
     }
 
     #[Test]
@@ -70,6 +85,24 @@ final class TitleAccessCheckerTest extends RestrictionsTestCase
 
         $this->expectExceptionMessage('age_restricted');
         $checker->assertCanView($child, $this->createTitle([Title::FIELD_AGE_RATING => 0, Title::FIELD_ADMIN_AGE_RATING => 18])->id);
+    }
+
+    #[Test]
+    public function a_user_without_a_birthday_sees_titles_up_to_17(): void
+    {
+        $user = $this->authenticated($this->createUser(), null);
+        $checker = $this->app->make(TitleAccessCheckerContract::class);
+
+        self::assertSame(17, $checker->criteriaFor($user)->maxAgeRating);
+        $checker->assertCanView($user, $this->createTitle([Title::FIELD_AGE_RATING => 16])->id);
+
+        try {
+            $checker->assertCanView($user, $this->createTitle([Title::FIELD_AGE_RATING => 18])->id);
+            self::fail('The title must be hidden.');
+        } catch (TitleAccessDeniedException $exception) {
+            self::assertSame(DenialReason::AGE_RESTRICTED, $exception->reason);
+            self::assertSame(['min_age' => 18], $exception->details);
+        }
     }
 
     #[Test]
@@ -123,8 +156,13 @@ final class TitleAccessCheckerTest extends RestrictionsTestCase
         return $this->getJson('/api/v1/testing/titles/'.$title->id);
     }
 
-    private function authenticated(User $user, string $birthday): AuthenticatedUser
+    private function authenticated(User $user, ?string $birthday): AuthenticatedUser
     {
-        return new AuthenticatedUser((int) $user->id, $user->role, 'session', Birthday::createFromDateTime(new DateTimeImmutable($birthday)));
+        return new AuthenticatedUser(
+            userId: (int) $user->id,
+            role: $user->role,
+            sessionId: 'session',
+            birthday: $birthday === null ? null : Birthday::createFromDateTime(new DateTimeImmutable($birthday)),
+        );
     }
 }

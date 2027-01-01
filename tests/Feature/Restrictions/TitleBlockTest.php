@@ -24,7 +24,9 @@ use App\Infrastructure\Persistence\Eloquent\Models\Catalog\Title;
 use App\Infrastructure\Persistence\Eloquent\Models\Shared\AdminAuditLog;
 use Closure;
 use DateTimeImmutable;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Mockery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -114,6 +116,25 @@ final class TitleBlockTest extends RestrictionsTestCase
         self::assertSame([$actor->userId, null], [$history[0]->actorUserId, $history[0]->minAge]);
         self::assertEquals(new DateTimeImmutable('2026-11-19T12:01:00Z'), $history[0]->createdAt);
         self::assertEquals(new DateTimeImmutable(self::NOW), $history[2]->createdAt);
+    }
+
+    #[Test]
+    public function actions_of_the_same_second_are_ordered_by_id_whatever_index_is_used(): void
+    {
+        Schema::table(AdminAuditLog::TABLE_NAME, static function (Blueprint $table): void {
+            $table->dropIndex('admin_audit_logs_target_index');
+        });
+        $title = $this->createTitle();
+        $actor = $this->createActor();
+
+        foreach (['first', 'second', 'third'] as $reason) {
+            $this->app->make(BlockTitleHandler::class)->handle($this->uuidOf($title), $reason, $actor);
+        }
+
+        $history = $this->app->make(ListTitleRestrictionsHandler::class)->handle($this->uuidOf($title));
+
+        self::assertCount(1, array_unique(array_column($history, 'createdAt'), SORT_REGULAR));
+        self::assertSame(['third', 'second', 'first'], array_column($history, 'reason'));
     }
 
     #[Test]

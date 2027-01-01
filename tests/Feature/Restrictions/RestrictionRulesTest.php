@@ -12,8 +12,12 @@ use App\Application\Restrictions\Exceptions\RestrictionRulePriorityNotAllowedExc
 use App\Application\Restrictions\UseCases\ListRestrictionRulesHandler;
 use App\Application\Restrictions\UseCases\UpdateRestrictionRuleHandler;
 use App\Application\Shared\DTOs\AdminActor;
+use App\Application\Shared\Enums\AdminAuditTargetType;
 use App\Domain\Restrictions\Contracts\RestrictionRuleContract;
+use App\Domain\Restrictions\Services\RestrictionEngine;
+use App\Domain\Restrictions\Title\Services\TitleVisibilityCriteriaBuilder;
 use App\Infrastructure\Persistence\Eloquent\Models\Restrictions\RestrictionRule;
+use App\Infrastructure\Persistence\Eloquent\Models\Shared\AdminAuditLog;
 use App\Infrastructure\Restrictions\CachedRestrictionRuleStateRepository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +59,34 @@ final class RestrictionRulesTest extends RestrictionsTestCase
             ['before' => ['is_active' => true, 'priority' => 20], 'after' => ['is_active' => false, 'priority' => 20]],
             $this->auditEntries()[0][2],
         );
+    }
+
+    #[Test]
+    public function the_audit_entry_tells_who_changed_which_rule(): void
+    {
+        $actor = $this->createActor();
+
+        $this->update('age_rating', $actor, isActive: false);
+
+        $entry = AdminAuditLog::query()->sole();
+        self::assertSame('restriction_rule.updated', $entry->action);
+        self::assertSame(AdminAuditTargetType::SystemSetting, $entry->target_type);
+        self::assertSame('restriction_rules.age_rating', $entry->target_id);
+        self::assertSame([$actor->userId, self::IP_ADDRESS, self::REQUEST_ID], [$entry->actor_user_id, $entry->ip_address, $entry->request_id]);
+    }
+
+    #[Test]
+    #[TestWith([RestrictionEngine::class])]
+    #[TestWith([TitleVisibilityCriteriaBuilder::class])]
+    public function the_service_is_shared_within_a_request_only(string $service): void
+    {
+        $instance = $this->app->make($service);
+
+        self::assertSame($instance, $this->app->make($service));
+
+        $this->app->forgetScopedInstances();
+
+        self::assertNotSame($instance, $this->app->make($service));
     }
 
     #[Test]

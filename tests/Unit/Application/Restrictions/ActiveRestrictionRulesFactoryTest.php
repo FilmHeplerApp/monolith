@@ -40,6 +40,21 @@ final class ActiveRestrictionRulesFactoryTest extends TestCase
     }
 
     #[Test]
+    public function the_block_rule_without_a_row_comes_first(): void
+    {
+        $codes = ['age_rating', 'blocked_title', 'explicit_content'];
+
+        self::assertSame(['blocked_title', 'age_rating', 'explicit_content'], $this->activeCodes(
+            [new RestrictionRuleState('age_rating', true, 0)],
+            codes: $codes,
+        ));
+        self::assertSame(['blocked_title', 'explicit_content', 'age_rating'], $this->activeCodes(
+            [new RestrictionRuleState('age_rating', true, 101)],
+            codes: $codes,
+        ));
+    }
+
+    #[Test]
     public function a_row_without_a_handler_is_ignored_with_a_warning(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
@@ -61,13 +76,16 @@ final class ActiveRestrictionRulesFactoryTest extends TestCase
      * @param  list<RestrictionRuleState>  $states
      * @return list<string>
      */
-    private function activeCodes(array $states, LoggerInterface $logger = new NullLogger): array
-    {
+    private function activeCodes(
+        array           $states,
+        LoggerInterface $logger = new NullLogger,
+        array           $codes = ['a', 'b', 'c'],
+    ): array {
         $repository = $this->createStub(RestrictionRuleStateRepositoryContract::class);
         $repository->method('all')->willReturn($states);
         $rules = [];
 
-        foreach (['a', 'b', 'c'] as $code) {
+        foreach ($codes as $code) {
             $rules[$code] = new StubRule($code, RestrictionDecision::allow());
         }
 

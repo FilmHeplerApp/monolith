@@ -28,7 +28,7 @@ final readonly class TitleAccessChecker implements TitleAccessCheckerContract
         $title = $this->titles->findSubject($titleId) ?? throw TitleNotFoundException::forId($titleId);
         $decision = $this->restrictions->check($this->viewers->forUser($user), $title);
 
-        if ($decision->isAllowed() === null) {
+        if ($decision->isAllowed()) {
             return;
         }
 

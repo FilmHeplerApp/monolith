@@ -33,5 +33,5 @@ return [
     'profile_avatar_invalid_dimensions' => 'Недопустимый размер изображения: стороны от :min_side до :max_side пикселей, не больше :max_megapixels Мп.',
     'profile_avatar_unprocessable' => 'Не удалось обработать изображение.',
     'title_not_found' => 'Тайтл не найден.',
-    'title_age_restricted' => 'Тайтл доступен с :min_age лет.',
+    'title_age_restricted' => 'Тайтл имеет возрастное ограничение :min_age+.',
 ];
